@@ -115,15 +115,21 @@ export default function Home() {
           <Reveal>
             <SectionHeading
               eyebrow="01 / Selected work"
-              title={<>Recent <em>projects.</em></>}
-              description="AI knowledge systems, automated 24/7 Telegram bots, and full-stack web platforms built end to end."
-              action={<Link className="text-link all-work-link" to="/projects">All projects <ArrowRight size={16} aria-hidden="true" /></Link>}
+              title={<>Flagship <em>projects.</em></>}
+              description="Geospatial PWAs, P2P fintech & Telegram Mini Apps, explainable RAG pipelines, and offline Flutter tools. Click any card for its system architecture."
+              action={
+                <Link className="text-link all-work-link" to="/projects">
+                  All {projects.length} projects <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              }
             />
           </Reveal>
           <div className="project-grid project-grid-home">
-            {projects.slice(0, 4).map((project, index) => (
-              <ProjectCard project={project} featured={index === 0} key={project.id} />
-            ))}
+            {projects
+              .filter((project) => project.featured)
+              .map((project, index) => (
+                <ProjectCard project={project} featured={index === 0} key={project.id} />
+              ))}
           </div>
         </section>
 

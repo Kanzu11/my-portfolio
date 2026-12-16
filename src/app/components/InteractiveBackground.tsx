@@ -47,28 +47,46 @@ export default function InteractiveBackground() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    let animationFrameId = 0;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resizeCanvas = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resizeCanvas();
 
     // Mouse coordinates smoothed with lerp
     let mouseX = width / 2;
     let mouseY = height / 2;
     let targetMouseX = width / 2;
     let targetMouseY = height / 2;
+    let isPaused = document.hidden;
 
     const handleMouseMove = (e: MouseEvent) => {
       targetMouseX = e.clientX;
       targetMouseY = e.clientY;
     };
 
-    const handleResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    const handleVisibilityChange = () => {
+      isPaused = document.hidden;
+      if (!isPaused && !animationFrameId) {
+        animationFrameId = requestAnimationFrame(render);
+      }
     };
 
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("resize", resizeCanvas);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     // 1. Star Field with Twinkling
     const starCount = Math.min(140, Math.floor((width * height) / 8000));
@@ -142,7 +160,7 @@ export default function InteractiveBackground() {
         vRotX: 0.004,
         vRotY: 0.007,
         vRotZ: 0.005,
-        size: 34,
+        size: 36,
         type: "diamond",
       },
       {
@@ -164,17 +182,17 @@ export default function InteractiveBackground() {
     ];
 
     function rotate3D(p: Point3D, rx: number, ry: number, rz: number): Point3D {
-      let y1 = p.y * Math.cos(rx) - p.z * Math.sin(rx);
-      let z1 = p.y * Math.sin(rx) + p.z * Math.cos(rx);
-      let x1 = p.x;
+      const y1 = p.y * Math.cos(rx) - p.z * Math.sin(rx);
+      const z1 = p.y * Math.sin(rx) + p.z * Math.cos(rx);
+      const x1 = p.x;
 
-      let x2 = x1 * Math.cos(ry) + z1 * Math.sin(ry);
-      let z2 = -x1 * Math.sin(ry) + z1 * Math.cos(ry);
-      let y2 = y1;
+      const x2 = x1 * Math.cos(ry) + z1 * Math.sin(ry);
+      const z2 = -x1 * Math.sin(ry) + z1 * Math.cos(ry);
+      const y2 = y1;
 
-      let x3 = x2 * Math.cos(rz) - y2 * Math.sin(rz);
-      let y3 = x2 * Math.sin(rz) + y2 * Math.cos(rz);
-      let z3 = z2;
+      const x3 = x2 * Math.cos(rz) - y2 * Math.sin(rz);
+      const y3 = x2 * Math.sin(rz) + y2 * Math.cos(rz);
+      const z3 = z2;
 
       return { x: x3, y: y3, z: z3 };
     }
@@ -209,10 +227,32 @@ export default function InteractiveBackground() {
       [2, 4], [4, 3], [3, 5], [5, 2],
     ];
 
+    // Elongated hexagonal bipyramid for diamond shape
+    const diamondVertices: Point3D[] = [
+      { x: 0, y: -1.55, z: 0 },
+      { x: 0, y: 1.55, z: 0 },
+      { x: 0.9, y: 0, z: 0 },
+      { x: 0.45, y: 0, z: 0.78 },
+      { x: -0.45, y: 0, z: 0.78 },
+      { x: -0.9, y: 0, z: 0 },
+      { x: -0.45, y: 0, z: -0.78 },
+      { x: 0.45, y: 0, z: -0.78 },
+    ];
+    const diamondEdges = [
+      [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7],
+      [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7],
+      [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 2],
+    ];
+
     const fov = 680;
     let time = 0;
 
     const render = () => {
+      if (isPaused) {
+        animationFrameId = 0;
+        return;
+      }
+
       time += 0.02;
 
       // Smooth mouse lerp
@@ -248,11 +288,9 @@ export default function InteractiveBackground() {
       for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
 
-        // Slight drift
         star.y -= 0.15;
         if (star.y < -height) star.y = height;
 
-        // Mouse parallax
         const starTiltX = star.x - normMouseX * 45;
         const starTiltY = star.y - normMouseY * 35;
 
@@ -260,10 +298,8 @@ export default function InteractiveBackground() {
         const sx = centerX + starTiltX * scale;
         const sy = centerY + starTiltY * scale;
 
-        // Skip if outside viewport
         if (sx < 0 || sx > width || sy < 0 || sy > height) continue;
 
-        // Twinkle calculation
         const twinkle = Math.sin(time * star.twinkleSpeed + star.phase);
         const brightness = Math.max(
           0.15,
@@ -276,7 +312,6 @@ export default function InteractiveBackground() {
         ctx.arc(sx, sy, renderSize, 0, Math.PI * 2);
         ctx.fill();
 
-        // Cross sparkle on brightest stars
         if (brightness > 0.8 && renderSize > 1.2) {
           ctx.strokeStyle = `${star.color}${brightness * 0.4})`;
           ctx.lineWidth = 0.5;
@@ -302,6 +337,8 @@ export default function InteractiveBackground() {
         if (shape.x > width * 0.6) shape.x = -width * 0.6;
         if (shape.y < -height * 0.6) shape.y = height * 0.6;
         if (shape.y > height * 0.6) shape.y = -height * 0.6;
+        if (shape.z < 260) shape.vz = Math.abs(shape.vz);
+        if (shape.z > 620) shape.vz = -Math.abs(shape.vz);
 
         const targetWorldX = shape.x - normMouseX * 65;
         const targetWorldY = shape.y - normMouseY * 55;
@@ -310,8 +347,18 @@ export default function InteractiveBackground() {
         const screenOriginX = centerX + targetWorldX * scale;
         const screenOriginY = centerY + targetWorldY * scale;
 
-        const vertices = shape.type === "octahedron" ? octaVertices : cubeVertices;
-        const edges = shape.type === "octahedron" ? octaEdges : cubeEdges;
+        const vertices =
+          shape.type === "octahedron"
+            ? octaVertices
+            : shape.type === "diamond"
+              ? diamondVertices
+              : cubeVertices;
+        const edges =
+          shape.type === "octahedron"
+            ? octaEdges
+            : shape.type === "diamond"
+              ? diamondEdges
+              : cubeEdges;
 
         const projected = vertices.map((v) => {
           const local: Point3D = {
@@ -332,7 +379,6 @@ export default function InteractiveBackground() {
           };
         });
 
-        // Warm amber wireframe edges
         ctx.strokeStyle = "rgba(240, 163, 91, 0.22)";
         ctx.lineWidth = 1;
 
@@ -345,7 +391,6 @@ export default function InteractiveBackground() {
           ctx.stroke();
         });
 
-        // Glowing joints
         projected.forEach((pt) => {
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 1.5 * scale, 0, Math.PI * 2);
@@ -362,7 +407,8 @@ export default function InteractiveBackground() {
     return () => {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", resizeCanvas);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [shouldReduceMotion]);
 

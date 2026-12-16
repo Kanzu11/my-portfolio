@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Eye, FileText, Menu, X } from "lucide-react";
 import { AnimatePresence, motion, useScroll } from "framer-motion";
@@ -11,19 +11,11 @@ const navigation = [
   { label: "Contact", path: "/contacts" },
 ];
 
-interface Ripple {
-  x: number;
-  y: number;
-  id: number;
-}
-
 export default function Header() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const { scrollYProgress } = useScroll();
   const { openResume } = useResumeModal();
-  const [ripples, setRipples] = useState<Ripple[]>([]);
-  const navRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -31,43 +23,10 @@ export default function Header() {
 
   const isCurrent = (path: string) => location.pathname === path;
 
-  // Liquid ripple effect when clicking
-  const createLiquidRipple = (e: React.MouseEvent) => {
-    if (!navRef.current) return;
-    const rect = navRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const id = Date.now() + Math.random();
-
-    setRipples((prev) => [...prev.slice(-3), { x, y, id }]);
-
-    setTimeout(() => {
-      setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 700);
-  };
-
   return (
     <>
       <header className="centered-floating-header" role="banner">
-        <div
-          ref={navRef}
-          className="liquid-glass-dock"
-          onClick={createLiquidRipple}
-        >
-          {/* Liquid Ripple Wave Elements */}
-          <div className="liquid-ripples-container" aria-hidden="true">
-            {ripples.map((ripple) => (
-              <span
-                key={ripple.id}
-                className="liquid-ripple-wave"
-                style={{
-                  left: ripple.x,
-                  top: ripple.y,
-                }}
-              />
-            ))}
-          </div>
-
+        <div className="liquid-glass-dock">
           {/* Brand Mark */}
           <Link
             to="/"
@@ -93,7 +52,7 @@ export default function Header() {
                     <motion.span
                       className="dock-active-pill"
                       layoutId="dock-active-indicator"
-                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
                     />
                   )}
                   <span className="dock-nav-label">{item.label}</span>
@@ -107,15 +66,11 @@ export default function Header() {
           {/* In-Browser Resume Button */}
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              createLiquidRipple(e);
-              openResume();
-            }}
+            onClick={openResume}
             className="dock-resume-btn"
             title="View resume"
           >
-            <Eye size={14} className="dock-resume-icon" />
+            <Eye size={14} className="dock-resume-icon" aria-hidden="true" />
             <span>Resume</span>
           </button>
 
@@ -123,10 +78,7 @@ export default function Header() {
           <button
             type="button"
             className="dock-menu-toggle"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen((prev) => !prev);
-            }}
+            onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
           >
@@ -134,7 +86,7 @@ export default function Header() {
           </button>
         </div>
 
-        {/* Mobile Dropdown Menu with Liquid Glass */}
+        {/* Mobile Dropdown Menu */}
         <AnimatePresence>
           {menuOpen && (
             <motion.div
@@ -166,7 +118,7 @@ export default function Header() {
                   }}
                   className="mobile-menu-resume-btn"
                 >
-                  <FileText size={15} />
+                  <FileText size={15} aria-hidden="true" />
                   <span>Resume</span>
                 </button>
               </div>

@@ -1,11 +1,26 @@
+# Kanzedin Akmel — Portfolio
 
-  # Create Pages with TypeScript
+Personal developer portfolio showcasing full-stack web applications, Flutter mobile apps, Telegram Mini Apps & bots, and an interactive animated X-Ray RAG portfolio workbench.
 
-  This is a code bundle for Create Pages with TypeScript. The original project is available at https://www.figma.com/design/ckjtWeK64cMoLTBR5TqbWl/Create-Pages-with-TypeScript.
+**Live:** [kanzedin-akmel.vercel.app](https://kanzedin-akmel.vercel.app/)
 
-  ## Running the code
+## Stack
 
-  Run `npm i` to install the dependencies.
+- React 18 · TypeScript · Vite 6
+- React Router v7 (BrowserRouter + Vercel SPA rewrites)
+- Framer Motion (animations, spring dock indicator, RAG pipeline transitions)
+- Custom dark editorial CSS + Tailwind CSS v4
+- Interactive HiDPI 3D wireframe & starfield canvas background
 
-  Run `npm run dev` to start the development server.
-  
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+## Production build
+
+```bash
+npm run build
+```

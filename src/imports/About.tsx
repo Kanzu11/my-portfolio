@@ -1,8 +1,6 @@
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Code2, FileText, GraduationCap, Users } from "lucide-react";
-import Header from "../app/components/Header";
-import Footer from "../app/components/Footer";
 import Reveal from "../app/components/Reveal";
 import SectionHeading from "../app/components/SectionHeading";
 import { skills } from "../app/data/portfolio";
@@ -13,9 +11,7 @@ export default function About() {
   const { openResume } = useResumeModal();
 
   return (
-    <div className="site-shell">
-      <Header />
-      <main className="site-main page-main about-main">
+    <main className="site-main page-main about-main">
         <motion.section
           className="page-intro about-intro"
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 26 }}
@@ -187,7 +183,5 @@ export default function About() {
           </section>
         </Reveal>
       </main>
-      <Footer />
-    </div>
   );
 }

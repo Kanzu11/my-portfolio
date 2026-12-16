@@ -150,44 +150,6 @@ a:focus-visible {
     inset 0 -1px 0 rgba(0, 0, 0, 0.4);
 }
 
-/* Liquid Ripple Click Shockwave */
-.liquid-ripples-container {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: inherit;
-  z-index: 1;
-}
-
-.liquid-ripple-wave {
-  position: absolute;
-  width: 140px;
-  height: 140px;
-  margin-left: -70px;
-  margin-top: -70px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(240, 163, 91, 0.35) 0%, rgba(255, 255, 255, 0.15) 30%, transparent 70%);
-  box-shadow: 0 0 20px rgba(240, 163, 91, 0.4), inset 0 0 15px rgba(255, 255, 255, 0.3);
-  transform: scale(0);
-  opacity: 0.9;
-  animation: liquidRippleWave 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes liquidRippleWave {
-  0% {
-    transform: scale(0);
-    opacity: 0.95;
-  }
-  50% {
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
-
 /* Brand inside dock */
 .dock-brand {
   position: relative;
@@ -652,6 +614,11 @@ h2 em,
 }
 
 .text-link:hover svg {
+  transform: translateX(4px);
+}
+
+.text-link[target="_blank"]:hover svg,
+.text-link.is-external:hover svg {
   transform: translate(3px, -3px);
 }
 
@@ -1657,6 +1624,31 @@ h2 em,
   }
 }
 
+@media (max-width: 860px) {
+  .desktop-only-separator {
+    display: none !important;
+  }
+
+  .dock-nav {
+    display: none;
+  }
+
+  .dock-menu-toggle {
+    display: grid;
+    place-items: center;
+  }
+
+  .chip-left {
+    left: 4px;
+    top: 6%;
+  }
+
+  .chip-right {
+    right: 4px;
+    bottom: 8%;
+  }
+}
+
 @media (max-width: 720px) {
   .site-main,
   .site-footer {
@@ -2442,43 +2434,24 @@ h2 em,
   transform: translateX(3px);
 }
 
-/* Responsive adjustments */
-@media (max-width: 860px) {
-  .hero-section {
-    grid-template-columns: 1fr;
-    gap: 48px;
-  }
+/* 404 Not Found Page */
+.not-found-main {
+  min-height: calc(100vh - 220px);
+  display: flex;
+  align-items: center;
+}
 
-  .home-main {
-    padding-top: 110px;
-  }
+.not-found-section {
+  max-width: 640px;
+}
 
-  .page-main {
-    padding-top: 120px;
-  }
-
-  .desktop-only-separator {
-    display: none !important;
-  }
-
-  .dock-nav {
-    display: none;
-  }
-
-  .dock-menu-toggle {
-    display: grid;
-    place-items: center;
-  }
-
-  .chip-left {
-    left: 4px;
-    top: 6%;
-  }
-
-  .chip-right {
-    right: 4px;
-    bottom: 8%;
-  }
+.not-found-section h1 {
+  margin: 14px 0 0;
+  color: var(--ink);
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.02;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Github, Linkedin, Mail, MapPin, Phone } from "lucide-react";
-import Header from "../app/components/Header";
-import Footer from "../app/components/Footer";
 import Reveal from "../app/components/Reveal";
 import { contactLinks } from "../app/data/portfolio";
 
@@ -10,9 +8,7 @@ export default function Contacts() {
   const hoverLift = shouldReduceMotion ? undefined : { x: 7 };
 
   return (
-    <div className="site-shell">
-      <Header />
-      <main className="site-main page-main contact-main">
+    <main className="site-main page-main contact-main">
         <motion.section
           className="page-intro contact-intro"
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 26 }}
@@ -82,7 +78,5 @@ export default function Contacts() {
           </section>
         </Reveal>
       </main>
-      <Footer />
-    </div>
   );
 }

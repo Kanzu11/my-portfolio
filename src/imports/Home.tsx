@@ -1,13 +1,10 @@
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowDownRight, ArrowRight, Eye, MapPin } from "lucide-react";
-import Header from "../app/components/Header";
-import Footer from "../app/components/Footer";
+import { ArrowDownRight, ArrowRight, MapPin } from "lucide-react";
 import ProjectCard from "../app/components/ProjectCard";
 import Reveal from "../app/components/Reveal";
 import SectionHeading from "../app/components/SectionHeading";
 import HeroProfileCard from "../app/components/HeroProfileCard";
-import { useResumeModal } from "../app/context/ResumeModalContext";
 import { projects, skills } from "../app/data/portfolio";
 
 const headline = ["I build web apps,", "Telegram bots, and", "AI tools."];
@@ -24,12 +21,9 @@ const toolbelt = [
 
 export default function Home() {
   const shouldReduceMotion = useReducedMotion();
-  const { openResume } = useResumeModal();
 
   return (
-    <div className="site-shell">
-      <Header />
-      <main className="site-main home-main">
+    <main className="site-main home-main">
         <section className="hero-section">
           <div className="hero-copy">
             <motion.div
@@ -182,7 +176,5 @@ export default function Home() {
           </section>
         </Reveal>
       </main>
-      <Footer />
-    </div>
   );
 }

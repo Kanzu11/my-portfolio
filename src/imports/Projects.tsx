@@ -1,8 +1,6 @@
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import Header from "../app/components/Header";
-import Footer from "../app/components/Footer";
 import ProjectCard from "../app/components/ProjectCard";
 import Reveal from "../app/components/Reveal";
 import SectionHeading from "../app/components/SectionHeading";
@@ -12,9 +10,7 @@ export default function Projects() {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="site-shell">
-      <Header />
-      <main className="site-main page-main">
+    <main className="site-main page-main">
         <motion.section
           className="page-intro"
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 26 }}
@@ -85,7 +81,5 @@ export default function Projects() {
           </section>
         </Reveal>
       </main>
-      <Footer />
-    </div>
   );
 }

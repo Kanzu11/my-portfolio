@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Terminal,
   Trash2,
   Upload,
@@ -28,11 +29,18 @@ import { buildRagIndex, queryDocumentRag, type RagResult } from "../rag/ragEngin
 
 type PipelineStage = 0 | 1 | 2 | 3;
 
+interface LlmSynthesisState {
+  answer: string;
+  grounded: boolean;
+  providerLabel: string;
+  latencyMs?: number;
+}
+
 const SUGGESTED_QUESTIONS: { label: string; query: string; isGuardrail?: boolean }[] = [
-  { label: "Experience & roles", query: "What is Kanzedin's work experience and current role?" },
-  { label: "Tech stack", query: "What languages, frameworks, and AI tools are in his stack?" },
-  { label: "Education & English", query: "Where does he study and what is his English level?" },
-  { label: "CarGO & Fetan-P2P", query: "Tell me about CarGO and Fetan-P2P" },
+  { label: "Primary expertise", query: "What is Kanzedin Akmel's primary area of expertise?" },
+  { label: "AI & RAG experience", query: "What AI and RAG experience does Kanzedin have?" },
+  { label: "Measurable impact", query: "What measurable results has Kanzedin achieved in software projects?" },
+  { label: "Certificates & volunteering", query: "What certificates and volunteer service does Kanzedin have?" },
   {
     label: "Test: favorite club?",
     query: "What is Kanzedin's favorite football club and movie?",
@@ -83,6 +91,8 @@ export default function RagWorkbench() {
   const [runNonce, setRunNonce] = useState(0);
 
   const [stage, setStage] = useState<PipelineStage>(3);
+  const [isCallingApi, setIsCallingApi] = useState(false);
+  const [llmState, setLlmState] = useState<LlmSynthesisState | null>(null);
   const [streamedChars, setStreamedChars] = useState<number>(9999);
   const [hoveredChunkId, setHoveredChunkId] = useState<string | null>(null);
   const [expandedChunkId, setExpandedChunkId] = useState<string | null>(null);
@@ -102,7 +112,6 @@ export default function RagWorkbench() {
     [index, activeQuery, topK, threshold]
   );
 
-  // Chunk count per doc for UI display
   const chunkCountByDoc = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of index.chunks) {
@@ -111,39 +120,96 @@ export default function RagWorkbench() {
     return map;
   }, [index.chunks]);
 
-  // Trigger animated 3-stage RAG trace whenever query, active index, or replay changes
+  // Run animated 3-stage pipeline + optional Gemini /api/rag synthesis
   useEffect(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
 
+    const controller = new AbortController();
+    setLlmState(null);
+    setIsCallingApi(false);
+
     if (shouldReduceMotion) {
       setStage(3);
       setStreamedChars(result.answerText.length);
-      return;
+    } else {
+      setStage(1);
+      setStreamedChars(0);
+      const t1 = window.setTimeout(() => setStage(2), 250);
+      const t2 = window.setTimeout(() => setStage(3), 620);
+      timersRef.current.push(t1, t2);
     }
 
-    setStage(1);
-    setStreamedChars(0);
-
-    const t1 = window.setTimeout(() => setStage(2), 250);
-    const t2 = window.setTimeout(() => setStage(3), 650);
-    timersRef.current.push(t1, t2);
+    if (result.grounded && result.topChunks.length > 0) {
+      setIsCallingApi(true);
+      fetch("/api/rag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          query: result.query,
+          chunks: result.topChunks.map((item) => ({
+            docName: item.chunk.docName,
+            section: item.chunk.section,
+            text: item.chunk.text,
+          })),
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`API ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          if (typeof data?.answer === "string" && data.answer.trim()) {
+            setLlmState({
+              answer: data.answer.trim(),
+              grounded: data.grounded !== false,
+              providerLabel: data.model ? String(data.model) : "Gemini",
+              latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : undefined,
+            });
+          } else {
+            setLlmState({
+              answer: result.answerText,
+              grounded: result.grounded,
+              providerLabel: "Local Grounded",
+            });
+          }
+        })
+        .catch((err) => {
+          if (err?.name === "AbortError") return;
+          setLlmState({
+            answer: result.answerText,
+            grounded: result.grounded,
+            providerLabel: "Local Grounded",
+          });
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsCallingApi(false);
+          }
+        });
+    }
 
     return () => {
+      controller.abort();
       timersRef.current.forEach((id) => window.clearTimeout(id));
     };
-  }, [activeQuery, runNonce, shouldReduceMotion, result.answerText.length, index.chunks.length]);
+  }, [activeQuery, runNonce, shouldReduceMotion, result]);
 
-  // Smooth word-paced streaming once Stage 3 starts
+  const effectiveAnswer = llmState ? llmState.answer : result.answerText;
+  const effectiveGrounded = llmState ? llmState.grounded : result.grounded;
+
+  // Smooth character streaming once Stage 3 + synthesis is ready
   useEffect(() => {
-    if (stage < 3) return;
+    if (stage < 3 || isCallingApi) return;
     if (shouldReduceMotion) {
-      setStreamedChars(result.answerText.length);
+      setStreamedChars(effectiveAnswer.length);
       return;
     }
 
     setStreamedChars(0);
-    const total = result.answerText.length;
+    const total = effectiveAnswer.length;
     const step = Math.max(4, Math.ceil(total / 32));
     const interval = window.setInterval(() => {
       setStreamedChars((prev) => {
@@ -156,7 +222,7 @@ export default function RagWorkbench() {
     }, 18);
 
     return () => window.clearInterval(interval);
-  }, [stage, result.answerText, shouldReduceMotion]);
+  }, [stage, isCallingApi, effectiveAnswer, shouldReduceMotion]);
 
   const processFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -280,8 +346,9 @@ export default function RagWorkbench() {
     [hoveredChunkId, result.allScored]
   );
 
-  const visibleAnswer = result.answerText.slice(0, streamedChars);
-  const isStreaming = stage === 3 && streamedChars < result.answerText.length;
+  const visibleAnswer = effectiveAnswer.slice(0, streamedChars);
+  const isWaitingResponse = stage < 3 || isCallingApi;
+  const isStreaming = !isWaitingResponse && streamedChars < effectiveAnswer.length;
 
   return (
     <div
@@ -313,7 +380,7 @@ export default function RagWorkbench() {
         }}
       />
 
-      {/* Document & CV Knowledge Source Bar */}
+      {/* Document & Knowledge Base Manager Bar */}
       <div className="rag-docs-bar">
         <div className="rag-docs-status">
           <FileText size={14} className="rag-docs-icon" aria-hidden="true" />
@@ -388,7 +455,7 @@ export default function RagWorkbench() {
               </p>
               <div className="rag-docs-bulk">
                 <button type="button" onClick={restoreRepoDocs} className="rag-mini-action">
-                  Restore CV
+                  Restore KB
                 </button>
                 <button type="button" onClick={clearAllDocs} className="rag-mini-action is-danger">
                   Clear all
@@ -411,7 +478,7 @@ export default function RagWorkbench() {
                     </label>
 
                     <span className={`rag-doc-badge ${doc.sourceType === "upload" ? "is-upload" : ""}`}>
-                      {doc.sourceType === "upload" ? "Uploaded" : "CV Repo"}
+                      {doc.sourceType === "upload" ? "Uploaded" : "Knowledge Base"}
                     </span>
 
                     <span className="rag-doc-meta">
@@ -454,7 +521,7 @@ export default function RagWorkbench() {
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask a question about the uploaded CV or documents..."
+            placeholder="Ask a question about Kanzedin's Knowledge Base or uploaded docs..."
             aria-label="Ask questions grounded in uploaded documents"
             className="rag-search-input"
           />
@@ -581,7 +648,7 @@ export default function RagWorkbench() {
 
         <div className="rag-stage-wire" aria-hidden="true">
           <motion.span
-            className={`rag-stage-wire-fill ${!result.grounded && stage >= 3 ? "is-blocked" : ""}`}
+            className={`rag-stage-wire-fill ${!effectiveGrounded && stage >= 3 && !isCallingApi ? "is-blocked" : ""}`}
             initial={false}
             animate={{ scaleX: stage >= 3 ? 1 : 0 }}
             transition={{ duration: shouldReduceMotion ? 0.01 : 0.32, ease: "easeOut" }}
@@ -590,20 +657,32 @@ export default function RagWorkbench() {
 
         <div
           className={`rag-stage-node ${
-            stage >= 3 ? (result.grounded ? "is-grounded" : "is-blocked") : ""
+            stage >= 3
+              ? isCallingApi
+                ? "is-active"
+                : effectiveGrounded
+                  ? "is-grounded"
+                  : "is-blocked"
+              : ""
           }`}
         >
-          {result.grounded ? (
+          {isCallingApi ? (
+            <Sparkles size={14} aria-hidden="true" />
+          ) : effectiveGrounded ? (
             <CheckCircle2 size={14} aria-hidden="true" />
           ) : (
             <AlertTriangle size={14} aria-hidden="true" />
           )}
           <div>
-            <strong>03 · {result.grounded ? "Document Answer" : "I Don't Know"}</strong>
+            <strong>
+              03 · {isCallingApi ? "Gemini Grounding" : effectiveGrounded ? "Document Answer" : "I Don't Know"}
+            </strong>
             <small>
-              {result.grounded
-                ? `${result.topChunks.length} cited passages`
-                : `below ${threshold.toFixed(2)} gate`}
+              {isCallingApi
+                ? "synthesizing from passages"
+                : effectiveGrounded
+                  ? `${result.topChunks.length} cited passages`
+                  : `below ${threshold.toFixed(2)} gate`}
             </small>
           </div>
         </div>
@@ -771,7 +850,7 @@ export default function RagWorkbench() {
                       cy={0}
                       r={5.2}
                       fill="none"
-                      stroke={result.grounded ? "#f0a35b" : "#f87171"}
+                      stroke={effectiveGrounded ? "#f0a35b" : "#f87171"}
                       strokeWidth="0.5"
                       animate={{ r: [2.4, 6.2], opacity: [0.85, 0] }}
                       transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
@@ -781,12 +860,12 @@ export default function RagWorkbench() {
                     cx={0}
                     cy={0}
                     r={2.2}
-                    fill={result.grounded ? "#f4f5f7" : "#f87171"}
-                    stroke={result.grounded ? "#f0a35b" : "#fca5a5"}
+                    fill={effectiveGrounded ? "#f4f5f7" : "#f87171"}
+                    stroke={effectiveGrounded ? "#f0a35b" : "#fca5a5"}
                     strokeWidth="0.8"
                   />
                   <text x={0} y={-4} textAnchor="middle" className="rag-query-beacon-label">
-                    {result.grounded ? "QUERY" : "NO MATCH"}
+                    {effectiveGrounded ? "QUERY" : "NO MATCH"}
                   </text>
                 </motion.g>
               </svg>
@@ -812,10 +891,19 @@ export default function RagWorkbench() {
 
         {/* RIGHT: Grounded Answer + Retrieved Passages */}
         <div className="rag-xray-right">
-          <div className={`rag-panel-card rag-answer-card ${result.grounded ? "is-grounded" : "is-blocked"}`}>
+          <div
+            className={`rag-panel-card rag-answer-card ${
+              isWaitingResponse ? "" : effectiveGrounded ? "is-grounded" : "is-blocked"
+            }`}
+          >
             <div className="rag-panel-head">
               <span className="rag-panel-label">
-                {result.grounded ? (
+                {isWaitingResponse ? (
+                  <>
+                    <Sparkles size={14} className="rag-docs-icon" aria-hidden="true" />
+                    Synthesizing From Documents
+                  </>
+                ) : effectiveGrounded ? (
                   <>
                     <CheckCircle2 size={14} className="rag-ok-icon" aria-hidden="true" />
                     Document-Grounded Answer
@@ -827,13 +915,20 @@ export default function RagWorkbench() {
                   </>
                 )}
               </span>
-              <span className="rag-panel-meta">
-                {stage < 3 ? "retrieving..." : `${result.timings.totalMs}ms local`}
+
+              <span className="rag-provider-badge">
+                {isWaitingResponse
+                  ? isCallingApi
+                    ? "synthesizing via Gemini..."
+                    : "retrieving..."
+                  : llmState
+                    ? `${llmState.providerLabel}${llmState.latencyMs ? ` · ${llmState.latencyMs}ms` : ""}`
+                    : `Local Gate · ${result.timings.totalMs}ms`}
               </span>
             </div>
 
             <div className="rag-answer-body" aria-live="polite">
-              {stage < 3 ? (
+              {isWaitingResponse ? (
                 <div className="rag-skeleton-lines" aria-label="Searching documents">
                   <span style={{ width: "92%" }} />
                   <span style={{ width: "76%" }} />
@@ -847,7 +942,7 @@ export default function RagWorkbench() {
               )}
             </div>
 
-            {stage >= 3 && result.citations.length > 0 && (
+            {!isWaitingResponse && effectiveGrounded && result.citations.length > 0 && (
               <div className="rag-citations-row">
                 <span className="rag-citations-prefix">Sources:</span>
                 {result.citations.map((cit) => (
@@ -949,7 +1044,7 @@ export default function RagWorkbench() {
 
               {index.chunks.length === 0 && (
                 <div className="rag-empty-chunks">
-                  No active documents. Upload a CV/document (.pdf, .md, .txt) above or click Manage → Restore CV.
+                  No active documents. Upload a CV/document (.pdf, .md, .txt) above or click Manage → Restore KB.
                 </div>
               )}
             </div>

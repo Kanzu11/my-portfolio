@@ -4005,6 +4005,16 @@ h2 em,
   font-size: 0.68rem;
 }
 
+.rag-provider-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 163, 91, 0.28);
+  background: rgba(240, 163, 91, 0.08);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+}
+
 .rag-ok-icon {
   color: #4ade80;
 }

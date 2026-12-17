@@ -296,6 +296,38 @@ export function buildRagIndex(docs: RagDocument[]): RagIndex {
   };
 }
 
+function matchConversationalMessage(cleanQuery: string): string | null {
+  const normalized = cleanQuery
+    .toLowerCase()
+    .replace(/[!?.]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized) return null;
+
+  if (
+    /^(hi+|hey+|hello+|yo+|selam|salam|good\s+(morning|afternoon|evening)|how\s+are\s+you(\s+doing)?|what'?s\s+up|whats\s+up|howdy)(\s+(there|ai|bot|assistant))?$/.test(
+      normalized
+    )
+  ) {
+    return "Hi! Ask me anything about Kanzedin's work, skills, experience, or how to get in touch.";
+  }
+
+  if (/^(thanks|thank\s+you|thx|ty|appreciate\s+it|nice|cool|awesome|great|ok|okay)$/.test(normalized)) {
+    return "You're welcome! Let me know if you'd like to ask anything else about Kanzedin or his projects.";
+  }
+
+  if (/^(bye|goodbye|see\s+you|see\s+ya|take\s+care)$/.test(normalized)) {
+    return "Take care! You can also reach Kanzedin directly at kanzedinakmel0@gmail.com.";
+  }
+
+  if (/^(who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do|help)$/.test(normalized)) {
+    return "I'm Kanzedin's portfolio assistant. I can answer questions about his background, technical stack, experience, projects, and contact details.";
+  }
+
+  return null;
+}
+
 /**
  * Semantic + lexical document retrieval.
  * Uses SEMANTIC_SYNONYMS so natural paraphrases match relevant sections cleanly.
@@ -307,6 +339,18 @@ export function queryDocumentRag(
   threshold = 0.2
 ): RagResult {
   const cleanQuery = query.trim();
+  const conversationalReply = matchConversationalMessage(cleanQuery);
+  if (conversationalReply) {
+    return {
+      query: cleanQuery,
+      allScored: [],
+      topChunks: [],
+      grounded: true,
+      answerText: conversationalReply,
+      citations: [],
+    };
+  }
+
   const rawWords = extractRawWords(cleanQuery);
   const baseTokens = rawWords.map(stemToken);
 

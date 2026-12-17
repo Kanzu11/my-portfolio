@@ -144,6 +144,11 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
     [result.topChunks]
   );
 
+  const hoveredScoredChunk = useMemo(
+    () => (hoveredChunkId ? result.allScored.find((s) => s.chunk.id === hoveredChunkId) ?? null : null),
+    [hoveredChunkId, result.allScored]
+  );
+
   const visibleAnswer = result.answerText.slice(0, streamedChars);
   const isStreaming = stage === 3 && streamedChars < result.answerText.length;
 
@@ -367,7 +372,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
 
             <div className="rag-svg-wrap">
               <svg
-                viewBox="0 0 100 100"
+                viewBox="-6 2 112 96"
                 className="rag-vector-svg"
                 role="img"
                 aria-label="2D vector map showing query proximity to indexed portfolio chunks"
@@ -464,8 +469,9 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                       />
                       {isTop && stage >= 2 && (
                         <text
-                          x={item.chunk.coords[0] + 3.6}
+                          x={item.chunk.coords[0] > 70 ? item.chunk.coords[0] - 3.8 : item.chunk.coords[0] + 3.8}
                           y={item.chunk.coords[1] + 1.1}
+                          textAnchor={item.chunk.coords[0] > 70 ? "end" : "start"}
                           className={`rag-node-tag ${isHovered ? "is-hovered" : ""}`}
                         >
                           [{rankIndex + 1}] {item.score.toFixed(2)}
@@ -509,6 +515,22 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                   </text>
                 </motion.g>
               </svg>
+            </div>
+
+            <div className="rag-map-hud" aria-live="polite">
+              {hoveredScoredChunk ? (
+                <>
+                  <span className="rag-map-hud-src">{hoveredScoredChunk.chunk.source}</span>
+                  <span className="rag-map-hud-title">{hoveredScoredChunk.chunk.title}</span>
+                  <strong className={hoveredScoredChunk.passedGate ? "is-pass" : "is-low"}>
+                    cos {hoveredScoredChunk.score.toFixed(2)}
+                  </strong>
+                </>
+              ) : (
+                <span className="rag-map-hud-hint">
+                  Hover any of the {knowledgeChunks.length} nodes to inspect cosine score · Click to expand passage
+                </span>
+              )}
             </div>
           </div>
         </div>

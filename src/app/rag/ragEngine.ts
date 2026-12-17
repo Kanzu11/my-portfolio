@@ -226,11 +226,13 @@ export function runPortfolioRag(query: string, topK = 3, threshold = 0.24): RagR
 
     let cosine = qSumSq > 0 ? dot / (qNorm * dNorm) : 0;
 
-    // Direct title or keyword exact substring boost
+    // Direct title or keyword exact substring boost (weighted by term rarity)
     let exactBoost = 0;
     for (const kw of chunk.keywords) {
-      if (kw.length >= 3 && queryLower.includes(kw.toLowerCase())) {
-        exactBoost += 0.14;
+      const kwLower = kw.toLowerCase();
+      if (kwLower.length >= 3 && queryLower.includes(kwLower)) {
+        const rarity = Math.min(2.6, idfMap.get(kwLower) ?? 1.6);
+        exactBoost += 0.055 * rarity;
         matched.add(kw);
       }
     }
@@ -242,7 +244,7 @@ export function runPortfolioRag(query: string, topK = 3, threshold = 0.24): RagR
     const calibrated =
       cosine === 0 && exactBoost === 0
         ? 0.04
-        : Math.min(0.97, Number((Math.pow(cosine, 0.68) * 0.84 + Math.min(exactBoost, 0.34)).toFixed(2)));
+        : Math.min(0.97, Number((Math.pow(cosine, 0.68) * 0.78 + Math.min(exactBoost, 0.42)).toFixed(2)));
 
     return {
       chunk,

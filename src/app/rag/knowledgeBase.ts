@@ -108,7 +108,7 @@ export const knowledgeChunks: KnowledgeChunk[] = [
     text: "CBE Audio Notifier & Expense Tracker is a 100% offline Flutter and Dart Android app built for Ethiopian merchants and shop owners. It listens for incoming Commercial Bank of Ethiopia (CBE / 127 / CBE-BIRR) SMS credit notifications, parses the received amount, payer, and balance while ignoring debits, immediately speaks the amount in clear offline Amharic voice at 1.0x–1.4x speed with zero internet required, triggers high-priority heads-up banners for noisy shops, and tracks daily business expenses and net cash flow locally in SQLite.",
     keywords: [
       "cbe", "notifier", "audio", "voice", "amharic", "offline", "flutter", "dart", "android",
-      "sms", "bank", "merchant", "payment", "etb", "sqlite", "expense", "tts", "speech", "ethiopia",
+      "mobile", "sms", "bank", "merchant", "payment", "etb", "sqlite", "expense", "tts", "speech", "ethiopia",
     ],
   },
   {

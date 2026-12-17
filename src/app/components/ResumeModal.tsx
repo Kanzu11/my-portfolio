@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Download, ExternalLink, FileText, X, Check } from "lucide-react";
+import { Download, ExternalLink, FileText, X, Check, LayoutList, File } from "lucide-react";
+import { contactLinks, skills } from "../data/portfolio";
 
 interface ResumeModalProps {
   isOpen: boolean;
@@ -9,6 +10,9 @@ interface ResumeModalProps {
 
 export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
   const [downloaded, setDownloaded] = useState(false);
+  const [viewMode, setViewMode] = useState<"pdf" | "summary">(() =>
+    typeof window !== "undefined" && window.innerWidth < 768 ? "summary" : "pdf"
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -17,6 +21,9 @@ export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
     if (isOpen) {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
+      if (window.innerWidth < 768) {
+        setViewMode("summary");
+      }
     } else {
       document.body.style.overflow = "";
     }
@@ -55,12 +62,11 @@ export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            transition={{ type: "spring", damping: 26, stiffness: 300 }}
             role="dialog"
             aria-modal="true"
             aria-label="Resume Preview"
           >
-            {/* Header bar */}
             <div className="resume-modal-header">
               <div className="resume-modal-fileinfo">
                 <span className="resume-modal-icon">
@@ -68,11 +74,32 @@ export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
                 </span>
                 <div>
                   <h3 className="resume-modal-title">Kanzedin_Akmel_Resume.pdf</h3>
-                  <span className="resume-modal-subtitle">Full-stack developer · PDF</span>
+                  <span className="resume-modal-subtitle">Full-stack · Mobile · AI</span>
                 </div>
               </div>
 
               <div className="resume-modal-actions">
+                <div className="resume-view-switch" role="tablist" aria-label="Resume view mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === "pdf"}
+                    onClick={() => setViewMode("pdf")}
+                    className={viewMode === "pdf" ? "is-active" : ""}
+                  >
+                    <File size={13} /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === "summary"}
+                    onClick={() => setViewMode("summary")}
+                    className={viewMode === "summary" ? "is-active" : ""}
+                  >
+                    <LayoutList size={13} /> Summary
+                  </button>
+                </div>
+
                 <a
                   href="/Resume.pdf"
                   target="_blank"
@@ -81,7 +108,7 @@ export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
                   title="Open the PDF in a new tab"
                 >
                   <ExternalLink size={15} />
-                  <span>Open in tab</span>
+                  <span>Open</span>
                 </a>
 
                 <button
@@ -105,31 +132,95 @@ export default function ResumeModal({ isOpen, onClose }: ResumeModalProps) {
               </div>
             </div>
 
-            {/* In-Browser PDF Frame */}
             <div className="resume-modal-content">
-              <object
-                data="/Resume.pdf#view=FitH"
-                type="application/pdf"
-                className="resume-pdf-frame"
-              >
-                <iframe
-                  src="/Resume.pdf#view=FitH"
+              {viewMode === "pdf" ? (
+                <object
+                  data="/Resume.pdf#view=FitH"
+                  type="application/pdf"
                   className="resume-pdf-frame"
-                  title="Kanzedin Akmel Resume"
                 >
-                  <div className="resume-fallback-notice">
-                    <p>Your browser can’t show the PDF here.</p>
-                    <a
-                      href="/Resume.pdf"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="button button-primary"
-                    >
-                      Open the PDF
-                    </a>
+                  <iframe
+                    src="/Resume.pdf#view=FitH"
+                    className="resume-pdf-frame"
+                    title="Kanzedin Akmel Resume"
+                  >
+                    <div className="resume-fallback-notice">
+                      <p>Your browser can’t embed the PDF inline.</p>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("summary")}
+                        className="button button-quiet"
+                      >
+                        Switch to Summary view
+                      </button>
+                      <a
+                        href="/Resume.pdf"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="button button-primary"
+                      >
+                        Open PDF in new tab
+                      </a>
+                    </div>
+                  </iframe>
+                </object>
+              ) : (
+                <div className="resume-summary-view">
+                  <div className="resume-summary-top">
+                    <div>
+                      <h4>Kanzedin Akmel</h4>
+                      <p>Full-Stack, Flutter Mobile &amp; AI Developer · Adama, Ethiopia (GMT+3)</p>
+                    </div>
+                    <div className="resume-summary-meta">
+                      <span>{contactLinks.email}</span>
+                      <span>github.com/Kanzu11 · EF SET C1</span>
+                    </div>
                   </div>
-                </iframe>
-              </object>
+
+                  <div className="resume-summary-block">
+                    <h5>Experience &amp; Education</h5>
+                    <ul>
+                      <li>
+                        <strong>Full-stack Web Developer — CSEC ASTU</strong> (2026 — Present): Building full-stack
+                        web platforms and RAG knowledge systems (CSE-DEV).
+                      </li>
+                      <li>
+                        <strong>Full-stack Web Development Intern — Codveda Technologies</strong> (2026 · Remote):
+                        Delivered React, Node.js/Express, JWT auth, and API integrations.
+                      </li>
+                      <li>
+                        <strong>ASTUMSJ Full-stack Bootcamp</strong> (2025): Built 3-role Library Management System in
+                        a 5-person team (~60% less manual handling).
+                      </li>
+                      <li>
+                        <strong>B.Sc. Electronics &amp; Communication Engineering — ASTU</strong> (2023 — 2028).
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="resume-summary-block">
+                    <h5>Flagship Builds</h5>
+                    <ul>
+                      <li><strong>CarGO</strong> — Ethiopian ride-hailing &amp; 3D MapLibre dispatch PWA (Next.js 16, TS, Zustand).</li>
+                      <li><strong>Fetan-P2P</strong> — Ethiopian P2P crypto escrow platform &amp; Telegram Mini App (Prisma, PostgreSQL, ethers, Telegraf).</li>
+                      <li><strong>TalentLens AI</strong> — Explainable RAG resume screener with 768-d Atlas Vector Search &amp; verified CV line citations.</li>
+                      <li><strong>PulseStore</strong> — Full-stack e-commerce storefront + Telegram Admin Mini App &amp; bot.</li>
+                      <li><strong>CBE Audio Notifier</strong> — 100% offline Flutter Android app announcing CBE SMS payments in Amharic voice.</li>
+                    </ul>
+                  </div>
+
+                  <div className="resume-summary-block">
+                    <h5>Core Stack</h5>
+                    <div className="resume-summary-skills">
+                      {skills.map((group) => (
+                        <div key={group.label}>
+                          <strong>{group.label}:</strong> {group.items.join(", ")}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         </div>

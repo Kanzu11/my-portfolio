@@ -1,43 +1,52 @@
-import { useState, useRef } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Code2, Cpu, MapPin, Terminal } from "lucide-react";
-import { useResumeModal } from "../context/ResumeModalContext";
+import { useEffect, useRef, useState } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { Clock3, Cpu, Github } from "lucide-react";
+import { contactLinks } from "../data/portfolio";
+
+function getAdamaTime(): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Addis_Ababa",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    return "GMT+3";
+  }
+}
 
 export default function HeroProfileCard() {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const { openResume } = useResumeModal();
-  const [isHovered, setIsHovered] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+  const [localTime, setLocalTime] = useState<string>(() => getAdamaTime());
 
-  // Motion values for smooth 3D tilt
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLocalTime(getAdamaTime());
+    }, 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
   const x = useMotionValue(0);
   const y = useMotionValue(0);
 
-  // Smooth springs for fluid mouse reaction
-  const mouseXSpring = useSpring(x, { stiffness: 220, damping: 20 });
-  const mouseYSpring = useSpring(y, { stiffness: 220, damping: 20 });
+  const mouseXSpring = useSpring(x, { stiffness: 200, damping: 24 });
+  const mouseYSpring = useSpring(y, { stiffness: 200, damping: 24 });
 
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["6deg", "-6deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-6deg", "6deg"]);
-
-  // Dynamic light glare position
-  const glareX = useTransform(mouseXSpring, [-0.5, 0.5], ["0%", "100%"]);
-  const glareY = useTransform(mouseYSpring, [-0.5, 0.5], ["0%", "100%"]);
+  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["4deg", "-4deg"]);
+  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-4deg", "4deg"]);
+  const glareX = useTransform(mouseXSpring, [-0.5, 0.5], ["10%", "90%"]);
+  const glareY = useTransform(mouseYSpring, [-0.5, 0.5], ["10%", "90%"]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
+    if (shouldReduceMotion || !cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    const xPct = mouseX / rect.width - 0.5;
-    const yPct = mouseY / rect.height - 0.5;
-
-    x.set(xPct);
-    y.set(yPct);
+    x.set((e.clientX - rect.left) / rect.width - 0.5);
+    y.set((e.clientY - rect.top) / rect.height - 0.5);
   };
 
   const handleMouseLeave = () => {
-    setIsHovered(false);
     x.set(0);
     y.set(0);
   };
@@ -48,42 +57,48 @@ export default function HeroProfileCard() {
         ref={cardRef}
         className="hero-profile-3d-card"
         onMouseMove={handleMouseMove}
-        onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={handleMouseLeave}
-        style={{
-          rotateX,
-          rotateY,
-          transformStyle: "preserve-3d",
-        }}
-        whileHover={{ scale: 1.01 }}
-        transition={{ duration: 0.2 }}
+        style={
+          shouldReduceMotion
+            ? undefined
+            : {
+                rotateX,
+                rotateY,
+                transformStyle: "preserve-3d",
+              }
+        }
       >
-        {/* Dynamic Specular Glass Glare with warm subtle tone */}
         <motion.div
           className="hero-profile-glare"
           style={{
             background: useTransform(
               [glareX, glareY],
               ([gx, gy]) =>
-                `radial-gradient(circle at ${gx} ${gy}, rgba(255, 255, 255, 0.2) 0%, rgba(240, 163, 91, 0.1) 40%, transparent 70%)`
+                `radial-gradient(circle at ${gx} ${gy}, rgba(255, 255, 255, 0.14) 0%, rgba(240, 163, 91, 0.08) 42%, transparent 72%)`
             ),
           }}
         />
 
-        {/* Ambient Warm Halo behind card */}
         <div className="hero-profile-halo" />
 
-        {/* Card Frame Content */}
         <div className="hero-profile-inner">
-          {/* Top Status Bar - ASTU 28 removed */}
           <div className="hero-profile-topbar">
             <div className="hero-profile-status">
-              <span className="hero-pulse-dot" />
-              <span className="hero-status-text">Open to work</span>
+              <Clock3 size={13} className="hero-clock-icon" aria-hidden="true" />
+              <span className="hero-status-text">Adama · {localTime} EAT</span>
             </div>
+            <a
+              href={contactLinks.github}
+              target="_blank"
+              rel="noreferrer"
+              className="hero-github-pill"
+              aria-label="Kanzedin Akmel on GitHub"
+            >
+              <Github size={12} aria-hidden="true" />
+              <span>@Kanzu11</span>
+            </a>
           </div>
 
-          {/* Photo Container */}
           <div className="hero-profile-image-wrap">
             <img
               src="/profile.jpg"
@@ -91,56 +106,27 @@ export default function HeroProfileCard() {
               className="hero-profile-img"
               loading="eager"
             />
+            <div className="hero-profile-studio-blend" />
             <div className="hero-profile-vignette" />
 
-            {/* In-photo Badge Overlay - Fullstack Web Developer */}
             <div className="hero-profile-overlay-badge">
-              <span className="badge-name">Kanzedin Akmel</span>
-              <span className="badge-title">Full-stack developer</span>
+              <span className="badge-name">Web Developer @ CSEC ASTU</span>
+              <span className="badge-title">TypeScript · Flutter · Telegram · RAG</span>
             </div>
           </div>
 
-          {/* Card Footer Details */}
           <div className="hero-profile-details">
             <div className="hero-meta-row">
               <div className="hero-meta-item">
-                <MapPin size={13} />
-                <span>Adama, Ethiopia</span>
+                <Cpu size={13} aria-hidden="true" />
+                <span>B.Sc. ECE · ASTU ’28</span>
               </div>
               <div className="hero-meta-item">
-                <Cpu size={13} />
-                <span>Engineering @ ASTU</span>
+                <span>EF SET C1 English</span>
               </div>
             </div>
           </div>
         </div>
-
-        {/* 3D Floating Tech Badges - placed in FRONT of the photo with high elevation */}
-        <motion.div
-          className="floating-chip chip-left"
-          style={{
-            transform: "translateZ(85px)",
-            zIndex: 60,
-          }}
-          animate={{ y: [0, -8, 0] }}
-          transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <Terminal size={14} className="chip-icon" />
-          <span>Python · Telegram Bots · RAG</span>
-        </motion.div>
-
-        <motion.div
-          className="floating-chip chip-right"
-          style={{
-            transform: "translateZ(95px)",
-            zIndex: 60,
-          }}
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
-        >
-          <Code2 size={14} className="chip-icon" />
-          <span>React · Node · MongoDB</span>
-        </motion.div>
       </motion.div>
     </div>
   );

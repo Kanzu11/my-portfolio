@@ -38,7 +38,7 @@ export type PortfolioProject = {
 };
 
 export const projectDomainFilters: { id: "all" | ProjectDomain; label: string }[] = [
-  { id: "all", label: "All builds" },
+  { id: "all", label: "Selected" },
   { id: "web", label: "Full-stack & Web" },
   { id: "ai", label: "AI & RAG" },
   { id: "mobile", label: "Mobile · Flutter" },

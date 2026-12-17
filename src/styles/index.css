@@ -228,62 +228,6 @@ a:focus-visible {
   z-index: 1;
 }
 
-/* RAG trigger inside dock */
-.dock-rag-btn {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink-soft);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 180ms ease;
-}
-
-.dock-rag-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(240, 163, 91, 0.45);
-  color: var(--ink);
-}
-
-.dock-kbd {
-  padding: 1px 5px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.64rem;
-}
-
-.mobile-menu-footer-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.mobile-menu-rag-btn {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink);
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 /* Resume CTA button inside dock */
 .dock-resume-btn {
   position: relative;
@@ -3361,6 +3305,366 @@ h2 em,
   box-shadow: none;
 }
 
+.rag-workbench.is-dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: 8px;
+  border-radius: 16px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Beyond-this-list GitHub bar on Projects page */
+.more-on-github-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 28px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(16, 19, 27, 0.65);
+}
+
+.more-on-github-copy {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  max-width: 620px;
+}
+
+/* Small Floating Circular RAG Trigger */
+.rag-fab-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rag-fab-tooltip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(13, 16, 23, 0.9);
+  backdrop-filter: blur(14px);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.rag-fab-wrap:hover .rag-fab-tooltip {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.rag-fab-button {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(240, 163, 91, 0.45);
+  background: rgba(13, 16, 23, 0.88);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  color: var(--accent);
+  cursor: pointer;
+  box-shadow:
+    0 14px 34px -6px rgba(0, 0, 0, 0.78),
+    0 0 22px rgba(240, 163, 91, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.rag-fab-button:hover,
+.rag-fab-button.is-open {
+  border-color: var(--accent);
+  background: rgba(240, 163, 91, 0.16);
+  box-shadow:
+    0 18px 40px -6px rgba(0, 0, 0, 0.85),
+    0 0 28px rgba(240, 163, 91, 0.35);
+}
+
+.rag-fab-dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+}
+
+/* Document & CV Upload Manager inside RAG Workbench */
+.rag-docs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(18, 22, 32, 0.7);
+}
+
+.rag-docs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.rag-docs-status strong {
+  color: var(--accent);
+}
+
+.rag-docs-icon {
+  color: var(--accent);
+}
+
+.rag-docs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rag-docs-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(240, 163, 91, 0.45);
+  background: rgba(240, 163, 91, 0.14);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.rag-docs-upload-btn:hover {
+  background: rgba(240, 163, 91, 0.24);
+  border-color: var(--accent);
+}
+
+.rag-ingest-banner,
+.rag-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.rag-ingest-banner {
+  border: 1px solid rgba(240, 163, 91, 0.35);
+  background: rgba(240, 163, 91, 0.1);
+  color: var(--accent);
+}
+
+.rag-ingest-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulseBeacon 1.2s infinite;
+}
+
+.rag-error-banner {
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fecaca;
+}
+
+.rag-docs-drawer {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(8, 10, 15, 0.8);
+}
+
+.rag-docs-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rag-docs-drawer-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.rag-docs-drawer-head code {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.rag-docs-bulk {
+  display: flex;
+  gap: 7px;
+}
+
+.rag-mini-action {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.rag-mini-action:hover {
+  border-color: rgba(240, 163, 91, 0.45);
+  color: var(--accent);
+}
+
+.rag-mini-action.is-danger:hover {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
+.rag-docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rag-doc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rag-doc-row.is-disabled {
+  opacity: 0.55;
+}
+
+.rag-doc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 160px;
+}
+
+.rag-doc-toggle input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rag-doc-name {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rag-doc-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.64rem;
+}
+
+.rag-doc-badge.is-upload {
+  border-color: rgba(240, 163, 91, 0.4);
+  background: rgba(240, 163, 91, 0.1);
+  color: var(--accent);
+}
+
+.rag-doc-meta {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+}
+
+.rag-doc-btns {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.rag-doc-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.rag-doc-icon-btn:hover {
+  border-color: rgba(240, 163, 91, 0.45);
+  color: var(--accent);
+}
+
+.rag-doc-icon-btn.is-danger:hover {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
+.rag-empty-chunks {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  text-align: center;
+}
+
 .rag-console-top {
   display: flex;
   flex-direction: column;
@@ -4193,7 +4497,17 @@ h2 em,
 }
 
 @media (max-width: 860px) {
-  .dock-rag-btn {
+  .rag-fab-wrap {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .rag-fab-button {
+    width: 50px;
+    height: 50px;
+  }
+
+  .rag-fab-tooltip {
     display: none;
   }
 }

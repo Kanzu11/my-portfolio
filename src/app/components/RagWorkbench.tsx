@@ -2,28 +2,43 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cpu,
   Database,
-  Layers,
+  Download,
+  FileText,
+  FolderOpen,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Terminal,
+  Trash2,
+  Upload,
 } from "lucide-react";
-import { clusterMeta, knowledgeChunks, presetRagQueries } from "../rag/knowledgeBase";
-import { runPortfolioRag, type RagResult } from "../rag/ragEngine";
-import { useProjectModal } from "../context/ProjectModalContext";
-
-interface RagWorkbenchProps {
-  compact?: boolean;
-  onProjectOpened?: () => void;
-}
+import {
+  extractTextFromFile,
+  loadRepoDocuments,
+  loadStoredUploads,
+  saveStoredUploads,
+  type RagDocument,
+} from "../rag/documentLoader";
+import { buildRagIndex, queryDocumentRag, type RagResult } from "../rag/ragEngine";
 
 type PipelineStage = 0 | 1 | 2 | 3;
+
+const SUGGESTED_QUESTIONS: { label: string; query: string; isGuardrail?: boolean }[] = [
+  { label: "Experience & roles", query: "What is Kanzedin's work experience and current role?" },
+  { label: "Tech stack", query: "What languages, frameworks, and AI tools are in his stack?" },
+  { label: "Education & English", query: "Where does he study and what is his English level?" },
+  { label: "CarGO & Fetan-P2P", query: "Tell me about CarGO and Fetan-P2P" },
+  {
+    label: "Test: favorite club?",
+    query: "What is Kanzedin's favorite football club and movie?",
+    isGuardrail: true,
+  },
+];
 
 function highlightMatches(text: string, matchedTerms: string[]) {
   if (!matchedTerms.length) return text;
@@ -44,14 +59,27 @@ function highlightMatches(text: string, matchedTerms: string[]) {
   );
 }
 
-export default function RagWorkbench({ compact = false, onProjectOpened }: RagWorkbenchProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const { openProject } = useProjectModal();
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
+}
 
-  const [inputValue, setInputValue] = useState(presetRagQueries[1].query);
-  const [activeQuery, setActiveQuery] = useState(presetRagQueries[1].query);
+export default function RagWorkbench() {
+  const shouldReduceMotion = useReducedMotion();
+
+  const [documents, setDocuments] = useState<RagDocument[]>(() => [
+    ...loadRepoDocuments(),
+    ...loadStoredUploads(),
+  ]);
+  const [showDocsManager, setShowDocsManager] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [ingestingNote, setIngestingNote] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const [inputValue, setInputValue] = useState(SUGGESTED_QUESTIONS[0].query);
+  const [activeQuery, setActiveQuery] = useState(SUGGESTED_QUESTIONS[0].query);
   const [topK, setTopK] = useState(3);
-  const [threshold, setThreshold] = useState(0.24);
+  const [threshold, setThreshold] = useState(0.26);
   const [runNonce, setRunNonce] = useState(0);
 
   const [stage, setStage] = useState<PipelineStage>(3);
@@ -60,14 +88,30 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
   const [expandedChunkId, setExpandedChunkId] = useState<string | null>(null);
   const [showControls, setShowControls] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
+  useEffect(() => {
+    saveStoredUploads(documents);
+  }, [documents]);
+
+  const index = useMemo(() => buildRagIndex(documents), [documents]);
+
   const result: RagResult = useMemo(
-    () => runPortfolioRag(activeQuery, topK, threshold),
-    [activeQuery, topK, threshold]
+    () => queryDocumentRag(index, activeQuery, topK, threshold),
+    [index, activeQuery, topK, threshold]
   );
 
-  // Trigger animated 3-stage RAG trace whenever query or replay changes
+  // Chunk count per doc for UI display
+  const chunkCountByDoc = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of index.chunks) {
+      map.set(c.docId, (map.get(c.docId) ?? 0) + 1);
+    }
+    return map;
+  }, [index.chunks]);
+
+  // Trigger animated 3-stage RAG trace whenever query, active index, or replay changes
   useEffect(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -81,14 +125,14 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
     setStage(1);
     setStreamedChars(0);
 
-    const t1 = window.setTimeout(() => setStage(2), 260);
-    const t2 = window.setTimeout(() => setStage(3), 680);
+    const t1 = window.setTimeout(() => setStage(2), 250);
+    const t2 = window.setTimeout(() => setStage(3), 650);
     timersRef.current.push(t1, t2);
 
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
     };
-  }, [activeQuery, runNonce, shouldReduceMotion, result.answerText.length]);
+  }, [activeQuery, runNonce, shouldReduceMotion, result.answerText.length, index.chunks.length]);
 
   // Smooth word-paced streaming once Stage 3 starts
   useEffect(() => {
@@ -100,7 +144,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
 
     setStreamedChars(0);
     const total = result.answerText.length;
-    const step = Math.max(4, Math.ceil(total / 34));
+    const step = Math.max(4, Math.ceil(total / 32));
     const interval = window.setInterval(() => {
       setStreamedChars((prev) => {
         if (prev + step >= total) {
@@ -113,6 +157,102 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
 
     return () => window.clearInterval(interval);
   }, [stage, result.answerText, shouldReduceMotion]);
+
+  const processFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploadError(null);
+
+    const files = Array.from(fileList);
+    const added: RagDocument[] = [];
+    const errors: string[] = [];
+
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      const allowed =
+        lower.endsWith(".pdf") ||
+        lower.endsWith(".md") ||
+        lower.endsWith(".txt") ||
+        lower.endsWith(".csv") ||
+        lower.endsWith(".json") ||
+        file.type === "application/pdf" ||
+        file.type.startsWith("text/");
+
+      if (!allowed) {
+        errors.push(`Unsupported file "${file.name}". Upload .pdf, .md, or .txt.`);
+        continue;
+      }
+
+      try {
+        setIngestingNote(`Parsing ${file.name} → Chunking passages → Indexing vectors...`);
+        const text = await extractTextFromFile(file);
+        added.push({
+          id: `upload:${file.name}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name,
+          content: text,
+          sourceType: "upload",
+          enabled: true,
+          uploadedAt: Date.now(),
+          sizeBytes: new Blob([text]).size,
+        });
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `Failed to read "${file.name}".`);
+      }
+    }
+
+    setIngestingNote(null);
+
+    if (added.length > 0) {
+      setDocuments((prev) => [...prev, ...added]);
+      setShowDocsManager(true);
+      setRunNonce((n) => n + 1);
+    }
+
+    if (errors.length > 0) {
+      setUploadError(errors.join(" "));
+    }
+  };
+
+  const toggleDocEnabled = (id: string) => {
+    setDocuments((prev) => prev.map((d) => (d.id === id ? { ...d, enabled: !d.enabled } : d)));
+    setRunNonce((n) => n + 1);
+  };
+
+  const removeUploadedDoc = (id: string) => {
+    setDocuments((prev) => prev.filter((d) => d.id !== id));
+    setRunNonce((n) => n + 1);
+  };
+
+  const clearAllDocs = () => {
+    setDocuments((prev) =>
+      prev
+        .filter((d) => d.sourceType === "repo")
+        .map((d) => ({ ...d, enabled: false }))
+    );
+    setRunNonce((n) => n + 1);
+  };
+
+  const restoreRepoDocs = () => {
+    const repoFresh = loadRepoDocuments();
+    setDocuments((prev) => {
+      const uploads = prev.filter((d) => d.sourceType === "upload");
+      return [...repoFresh, ...uploads];
+    });
+    setRunNonce((n) => n + 1);
+  };
+
+  const exportDocMarkdown = (doc: RagDocument) => {
+    const baseName = doc.name.replace(/\.[^.]+$/, "");
+    const mdContent = `# ${baseName}\n\n${doc.content}\n`;
+    const blob = new Blob([mdContent], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${baseName}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,15 +270,6 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
     setExpandedChunkId(null);
   };
 
-  const handleReplay = () => {
-    setRunNonce((n) => n + 1);
-  };
-
-  const handleOpenProject = (projectId: string) => {
-    openProject(projectId);
-    onProjectOpened?.();
-  };
-
   const topChunkIds = useMemo(
     () => new Set(result.topChunks.map((c) => c.chunk.id)),
     [result.topChunks]
@@ -153,7 +284,168 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
   const isStreaming = stage === 3 && streamedChars < result.answerText.length;
 
   return (
-    <div className={`rag-workbench ${compact ? "is-compact" : ""}`}>
+    <div
+      className={`rag-workbench is-compact ${isDragging ? "is-dragging" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setIsDragging(false);
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        void processFiles(e.dataTransfer.files);
+      }}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".pdf,.md,.txt,.csv,.json"
+        className="sr-only"
+        onChange={(e) => {
+          void processFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+
+      {/* Document & CV Knowledge Source Bar */}
+      <div className="rag-docs-bar">
+        <div className="rag-docs-status">
+          <FileText size={14} className="rag-docs-icon" aria-hidden="true" />
+          <span>
+            <strong>{index.activeDocCount}</strong> {index.activeDocCount === 1 ? "document" : "documents"} ·{" "}
+            <strong>{index.chunks.length}</strong> chunks indexed
+          </span>
+        </div>
+
+        <div className="rag-docs-actions">
+          <button
+            type="button"
+            className="rag-docs-upload-btn"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={13} aria-hidden="true" />
+            <span>Upload CV / Docs</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rag-icon-btn ${showDocsManager ? "is-active" : ""}`}
+            onClick={() => setShowDocsManager((s) => !s)}
+            aria-expanded={showDocsManager}
+          >
+            <FolderOpen size={14} aria-hidden="true" />
+            <span>Manage ({documents.length})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Live Upload / Error Feedback */}
+      <AnimatePresence>
+        {ingestingNote && (
+          <motion.div
+            className="rag-ingest-banner"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+          >
+            <span className="rag-ingest-dot" />
+            <span>{ingestingNote}</span>
+          </motion.div>
+        )}
+        {uploadError && (
+          <motion.div
+            className="rag-error-banner"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+          >
+            <AlertTriangle size={14} aria-hidden="true" />
+            <span>{uploadError}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Collapsible Document Manager & Dropzone */}
+      <AnimatePresence initial={false}>
+        {showDocsManager && (
+          <motion.div
+            className="rag-docs-drawer"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22 }}
+          >
+            <div className="rag-docs-drawer-head">
+              <p>
+                Drop <code>.pdf</code>, <code>.md</code>, or <code>.txt</code> files anywhere here to test them
+                live. The engine only answers from checked documents—never from outside memory.
+              </p>
+              <div className="rag-docs-bulk">
+                <button type="button" onClick={restoreRepoDocs} className="rag-mini-action">
+                  Restore CV
+                </button>
+                <button type="button" onClick={clearAllDocs} className="rag-mini-action is-danger">
+                  Clear all
+                </button>
+              </div>
+            </div>
+
+            <div className="rag-docs-list">
+              {documents.map((doc) => {
+                const chunks = chunkCountByDoc.get(doc.id) ?? 0;
+                return (
+                  <div key={doc.id} className={`rag-doc-row ${doc.enabled ? "" : "is-disabled"}`}>
+                    <label className="rag-doc-toggle">
+                      <input
+                        type="checkbox"
+                        checked={doc.enabled}
+                        onChange={() => toggleDocEnabled(doc.id)}
+                      />
+                      <span className="rag-doc-name">{doc.name}</span>
+                    </label>
+
+                    <span className={`rag-doc-badge ${doc.sourceType === "upload" ? "is-upload" : ""}`}>
+                      {doc.sourceType === "upload" ? "Uploaded" : "CV Repo"}
+                    </span>
+
+                    <span className="rag-doc-meta">
+                      {doc.enabled ? `${chunks} chunks` : "disabled"} · {formatBytes(doc.sizeBytes)}
+                    </span>
+
+                    {doc.sourceType === "upload" && (
+                      <div className="rag-doc-btns">
+                        <button
+                          type="button"
+                          onClick={() => exportDocMarkdown(doc)}
+                          title="Export extracted text as .md"
+                          className="rag-doc-icon-btn"
+                        >
+                          <Download size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeUploadedDoc(doc.id)}
+                          title="Remove document"
+                          className="rag-doc-icon-btn is-danger"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Query Console Bar */}
       <div className="rag-console-top">
         <form className="rag-search-form" onSubmit={handleSubmit}>
@@ -162,8 +454,8 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask about CarGO, Fetan-P2P, Flutter apps, RAG stack, or remote overlap..."
-            aria-label="Ask Kanzedin's portfolio RAG engine"
+            placeholder="Ask a question about the uploaded CV or documents..."
+            aria-label="Ask questions grounded in uploaded documents"
             className="rag-search-input"
           />
           <button
@@ -178,7 +470,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
           </button>
           <button
             type="button"
-            onClick={handleReplay}
+            onClick={() => setRunNonce((n) => n + 1)}
             className="rag-icon-btn"
             title="Replay animated RAG trace"
             aria-label="Replay pipeline animation"
@@ -186,14 +478,14 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             <RotateCcw size={15} aria-hidden="true" />
           </button>
           <button type="submit" className="rag-submit-btn">
-            <span>Run RAG</span>
-            <ArrowRight size={15} aria-hidden="true" />
+            <span>Ask</span>
+            <Search size={14} aria-hidden="true" />
           </button>
         </form>
 
-        {/* Preset Query Chips */}
+        {/* Suggested Queries */}
         <div className="rag-preset-row" aria-label="Example questions">
-          {presetRagQueries.map((preset) => {
+          {SUGGESTED_QUESTIONS.map((preset) => {
             const isSelected = activeQuery === preset.query;
             return (
               <button
@@ -201,17 +493,17 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                 type="button"
                 onClick={() => handlePresetClick(preset.query)}
                 className={`rag-preset-chip ${isSelected ? "is-selected" : ""} ${
-                  preset.isGuardrailTest ? "is-guardrail" : ""
+                  preset.isGuardrail ? "is-guardrail" : ""
                 }`}
               >
-                {preset.isGuardrailTest ? <AlertTriangle size={12} aria-hidden="true" /> : null}
+                {preset.isGuardrail ? <AlertTriangle size={12} aria-hidden="true" /> : null}
                 <span>{preset.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Collapsible Real RAG Hyperparameter Controls */}
+        {/* Collapsible Hyperparameter Controls */}
         <AnimatePresence initial={false}>
           {showControls && (
             <motion.div
@@ -239,7 +531,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
 
               <div className="rag-control-group rag-threshold-group">
                 <label htmlFor="rag-gate-slider" className="rag-control-label">
-                  Similarity Gate: <strong>{threshold.toFixed(2)}</strong>
+                  Grounding Gate: <strong>{threshold.toFixed(2)}</strong>
                 </label>
                 <input
                   id="rag-gate-slider"
@@ -252,7 +544,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                   className="rag-range-slider"
                 />
                 <span className="rag-control-hint">
-                  Raise above top match to watch anti-hallucination gate block synthesis
+                  If no document chunk passes this score, it answers “I don’t know.”
                 </span>
               </div>
             </motion.div>
@@ -275,15 +567,15 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             className="rag-stage-wire-fill"
             initial={false}
             animate={{ scaleX: stage >= 2 ? 1 : 0 }}
-            transition={{ duration: shouldReduceMotion ? 0.01 : 0.32, ease: "easeOut" }}
+            transition={{ duration: shouldReduceMotion ? 0.01 : 0.3, ease: "easeOut" }}
           />
         </div>
 
         <div className={`rag-stage-node ${stage >= 2 ? "is-active" : ""}`}>
           <Database size={14} aria-hidden="true" />
           <div>
-            <strong>02 · Cosine Search</strong>
-            <small>{knowledgeChunks.length} chunks · top-{topK} · {result.timings.retrieveMs}ms</small>
+            <strong>02 · Vector Search</strong>
+            <small>{index.chunks.length} doc chunks · {result.timings.retrieveMs}ms</small>
           </div>
         </div>
 
@@ -292,7 +584,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             className={`rag-stage-wire-fill ${!result.grounded && stage >= 3 ? "is-blocked" : ""}`}
             initial={false}
             animate={{ scaleX: stage >= 3 ? 1 : 0 }}
-            transition={{ duration: shouldReduceMotion ? 0.01 : 0.34, ease: "easeOut" }}
+            transition={{ duration: shouldReduceMotion ? 0.01 : 0.32, ease: "easeOut" }}
           />
         </div>
 
@@ -307,11 +599,11 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             <AlertTriangle size={14} aria-hidden="true" />
           )}
           <div>
-            <strong>03 · {result.grounded ? "Grounded Answer" : "Gate Blocked"}</strong>
+            <strong>03 · {result.grounded ? "Document Answer" : "I Don't Know"}</strong>
             <small>
               {result.grounded
-                ? `${result.topChunks.length} verified sources`
-                : `max < ${threshold.toFixed(2)} gate`}
+                ? `${result.topChunks.length} cited passages`
+                : `below ${threshold.toFixed(2)} gate`}
             </small>
           </div>
         </div>
@@ -321,7 +613,6 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
       <div className="rag-xray-grid">
         {/* LEFT: Embedding Sparkline + 2D Vector Space Map */}
         <div className="rag-xray-left">
-          {/* Animated Embedding Vector Fingerprint */}
           <div className="rag-panel-card rag-embed-card">
             <div className="rag-panel-head">
               <span className="rag-panel-label">
@@ -344,7 +635,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                     type: "spring",
                     stiffness: 260,
                     damping: 22,
-                    delay: shouldReduceMotion ? 0 : idx * 0.012,
+                    delay: shouldReduceMotion ? 0 : idx * 0.01,
                   }}
                 />
               ))}
@@ -358,16 +649,15 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                   </span>
                 ))
               ) : (
-                <span className="rag-token-pill is-muted">no domain tokens</span>
+                <span className="rag-token-pill is-muted">no searchable tokens</span>
               )}
             </div>
           </div>
 
-          {/* Interactive 2D Semantic Vector Space Plot */}
           <div className="rag-panel-card rag-map-card">
             <div className="rag-panel-head">
-              <span className="rag-panel-label">2D Semantic Chunk Space</span>
-              <span className="rag-panel-meta">hover or click nodes</span>
+              <span className="rag-panel-label">2D Document Chunk Space</span>
+              <span className="rag-panel-meta">{index.chunks.length} active nodes</span>
             </div>
 
             <div className="rag-svg-wrap">
@@ -375,9 +665,8 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                 viewBox="-6 2 112 96"
                 className="rag-vector-svg"
                 role="img"
-                aria-label="2D vector map showing query proximity to indexed portfolio chunks"
+                aria-label="2D vector map showing query proximity to active document chunks"
               >
-                {/* Background coordinate grid */}
                 {[20, 40, 60, 80].map((v) => (
                   <g key={v}>
                     <line x1={v} y1="4" x2={v} y2="96" stroke="rgba(255,255,255,0.045)" strokeWidth="0.35" />
@@ -385,47 +674,33 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                   </g>
                 ))}
 
-                {/* Domain cluster labels */}
-                {Object.entries(clusterMeta).map(([key, meta]) => (
-                  <text
-                    key={key}
-                    x={meta.center[0]}
-                    y={meta.center[1] - 11}
-                    textAnchor="middle"
-                    className="rag-cluster-label"
-                  >
-                    {meta.label}
-                  </text>
-                ))}
-
-                {/* Animated cosine vector beams from Query Beacon to Top-K matches */}
+                {/* Animated cosine vector beams */}
                 {stage >= 2 &&
                   result.topChunks.map((item, idx) => {
                     const isFocused = hoveredChunkId === item.chunk.id;
                     return (
-                      <g key={`beam-${item.chunk.id}-${runNonce}`}>
-                        <motion.line
-                          x1={result.queryCoords[0]}
-                          y1={result.queryCoords[1]}
-                          x2={item.chunk.coords[0]}
-                          y2={item.chunk.coords[1]}
-                          stroke={isFocused ? "#fff4e6" : "#f0a35b"}
-                          strokeWidth={isFocused ? 1.15 : 0.7}
-                          strokeOpacity={isFocused ? 0.95 : 0.65}
-                          strokeDasharray="1.8 1.2"
-                          initial={{ pathLength: 0, opacity: 0 }}
-                          animate={{ pathLength: 1, opacity: 1 }}
-                          transition={{
-                            duration: shouldReduceMotion ? 0.01 : 0.45,
-                            delay: shouldReduceMotion ? 0 : idx * 0.09,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                        />
-                      </g>
+                      <motion.line
+                        key={`beam-${item.chunk.id}-${runNonce}`}
+                        x1={result.queryCoords[0]}
+                        y1={result.queryCoords[1]}
+                        x2={item.chunk.coords[0]}
+                        y2={item.chunk.coords[1]}
+                        stroke={isFocused ? "#fff4e6" : "#f0a35b"}
+                        strokeWidth={isFocused ? 1.15 : 0.7}
+                        strokeOpacity={isFocused ? 0.95 : 0.65}
+                        strokeDasharray="1.8 1.2"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0.01 : 0.42,
+                          delay: shouldReduceMotion ? 0 : idx * 0.08,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      />
                     );
                   })}
 
-                {/* All 16 indexed knowledge chunk nodes */}
+                {/* Active Document Chunk Nodes */}
                 {result.allScored.map((item) => {
                   const isTop = topChunkIds.has(item.chunk.id);
                   const isHovered = hoveredChunkId === item.chunk.id;
@@ -450,7 +725,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                           strokeWidth="0.45"
                           initial={{ scale: 0.4, opacity: 0 }}
                           animate={{ scale: 1, opacity: 1 }}
-                          transition={{ duration: 0.3 }}
+                          transition={{ duration: 0.28 }}
                         />
                       )}
                       <circle
@@ -481,7 +756,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                   );
                 })}
 
-                {/* Live Query Beacon */}
+                {/* Query Beacon */}
                 <motion.g
                   initial={false}
                   animate={{
@@ -520,36 +795,35 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
             <div className="rag-map-hud" aria-live="polite">
               {hoveredScoredChunk ? (
                 <>
-                  <span className="rag-map-hud-src">{hoveredScoredChunk.chunk.source}</span>
-                  <span className="rag-map-hud-title">{hoveredScoredChunk.chunk.title}</span>
+                  <span className="rag-map-hud-src">{hoveredScoredChunk.chunk.docName}</span>
+                  <span className="rag-map-hud-title">{hoveredScoredChunk.chunk.section}</span>
                   <strong className={hoveredScoredChunk.passedGate ? "is-pass" : "is-low"}>
                     cos {hoveredScoredChunk.score.toFixed(2)}
                   </strong>
                 </>
               ) : (
                 <span className="rag-map-hud-hint">
-                  Hover any of the {knowledgeChunks.length} nodes to inspect cosine score · Click to expand passage
+                  Hover any chunk node to inspect document source · Click to read passage
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* RIGHT: Grounded Synthesis + Expandable Top-K Retrieved Chunks */}
+        {/* RIGHT: Grounded Answer + Retrieved Passages */}
         <div className="rag-xray-right">
-          {/* Grounded Answer Output Card */}
           <div className={`rag-panel-card rag-answer-card ${result.grounded ? "is-grounded" : "is-blocked"}`}>
             <div className="rag-panel-head">
               <span className="rag-panel-label">
                 {result.grounded ? (
                   <>
                     <CheckCircle2 size={14} className="rag-ok-icon" aria-hidden="true" />
-                    Grounded Synthesis
+                    Document-Grounded Answer
                   </>
                 ) : (
                   <>
                     <AlertTriangle size={14} className="rag-block-icon" aria-hidden="true" />
-                    Anti-Hallucination Gate Triggered
+                    Not Found In Documents
                   </>
                 )}
               </span>
@@ -560,10 +834,10 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
 
             <div className="rag-answer-body" aria-live="polite">
               {stage < 3 ? (
-                <div className="rag-skeleton-lines" aria-label="Retrieving verified chunks">
+                <div className="rag-skeleton-lines" aria-label="Searching documents">
                   <span style={{ width: "92%" }} />
-                  <span style={{ width: "78%" }} />
-                  <span style={{ width: "61%" }} />
+                  <span style={{ width: "76%" }} />
+                  <span style={{ width: "58%" }} />
                 </div>
               ) : (
                 <p className="rag-answer-text">
@@ -573,7 +847,6 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
               )}
             </div>
 
-            {/* Interactive Citations Row */}
             {stage >= 3 && result.citations.length > 0 && (
               <div className="rag-citations-row">
                 <span className="rag-citations-prefix">Sources:</span>
@@ -584,29 +857,23 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                     className={`rag-citation-chip ${hoveredChunkId === cit.chunkId ? "is-hovered" : ""}`}
                     onMouseEnter={() => setHoveredChunkId(cit.chunkId)}
                     onMouseLeave={() => setHoveredChunkId(null)}
-                    onClick={() => {
-                      if (cit.projectId) {
-                        handleOpenProject(cit.projectId);
-                      } else {
-                        setExpandedChunkId((prev) => (prev === cit.chunkId ? null : cit.chunkId));
-                      }
-                    }}
-                    title={cit.projectId ? `Inspect ${cit.title} architecture` : `Expand ${cit.source}`}
+                    onClick={() =>
+                      setExpandedChunkId((prev) => (prev === cit.chunkId ? null : cit.chunkId))
+                    }
+                    title={`Expand ${cit.docName} — ${cit.section}`}
                   >
                     <strong>[{cit.index}]</strong>
-                    <span>{cit.source}</span>
-                    {cit.projectId ? <Layers size={11} aria-hidden="true" /> : null}
+                    <span>{cit.docName} · {cit.section}</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Ranked Retrieved Chunks List */}
           <div className="rag-panel-card rag-chunks-card">
             <div className="rag-panel-head">
               <span className="rag-panel-label">
-                Retrieved Context ({result.topChunks.length} / {topK})
+                Retrieved Passages ({result.topChunks.length} / {topK})
               </span>
               <span className="rag-panel-meta">gate ≥ {threshold.toFixed(2)}</span>
             </div>
@@ -615,7 +882,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
               {(result.grounded ? result.topChunks : result.allScored.slice(0, 2)).map((item, idx) => {
                 const isExpanded = expandedChunkId === item.chunk.id;
                 const isHovered = hoveredChunkId === item.chunk.id;
-                const passed = item.score >= threshold;
+                const passed = item.passedGate;
                 return (
                   <motion.div
                     key={item.chunk.id}
@@ -635,8 +902,8 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                       <div className="rag-chunk-title-wrap">
                         <span className="rag-chunk-rank">{passed ? `[${idx + 1}]` : "×"}</span>
                         <div>
-                          <strong>{item.chunk.title}</strong>
-                          <small>{item.chunk.source}</small>
+                          <strong>{item.chunk.section}</strong>
+                          <small>{item.chunk.docName}</small>
                         </div>
                       </div>
 
@@ -646,7 +913,7 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                             className="rag-score-fill"
                             initial={false}
                             animate={{ width: `${Math.round(item.score * 100)}%` }}
-                            transition={{ duration: shouldReduceMotion ? 0.01 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: shouldReduceMotion ? 0.01 : 0.42, ease: [0.22, 1, 0.36, 1] }}
                           />
                         </div>
                         <span className="rag-score-num">{item.score.toFixed(2)}</span>
@@ -664,28 +931,27 @@ export default function RagWorkbench({ compact = false, onProjectOpened }: RagWo
                           transition={{ duration: 0.2 }}
                         >
                           <p>{highlightMatches(item.chunk.text, item.matchedTerms)}</p>
-                          <div className="rag-chunk-passage-footer">
-                            <div className="rag-matched-terms">
-                              {item.matchedTerms.slice(0, 5).map((m) => (
-                                <span key={m}>{m}</span>
-                              ))}
+                          {item.matchedTerms.length > 0 && (
+                            <div className="rag-chunk-passage-footer">
+                              <div className="rag-matched-terms">
+                                {item.matchedTerms.slice(0, 6).map((m) => (
+                                  <span key={m}>{m}</span>
+                                ))}
+                              </div>
                             </div>
-                            {item.chunk.projectId && (
-                              <button
-                                type="button"
-                                className="rag-inspect-project-btn"
-                                onClick={() => handleOpenProject(item.chunk.projectId!)}
-                              >
-                                <Layers size={12} aria-hidden="true" /> Inspect project
-                              </button>
-                            )}
-                          </div>
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </motion.div>
                 );
               })}
+
+              {index.chunks.length === 0 && (
+                <div className="rag-empty-chunks">
+                  No active documents. Upload a CV/document (.pdf, .md, .txt) above or click Manage → Restore CV.
+                </div>
+              )}
             </div>
           </div>
         </div>

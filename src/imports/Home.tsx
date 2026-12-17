@@ -5,7 +5,6 @@ import ProjectCard from "../app/components/ProjectCard";
 import Reveal from "../app/components/Reveal";
 import SectionHeading from "../app/components/SectionHeading";
 import HeroProfileCard from "../app/components/HeroProfileCard";
-import RagWorkbench from "../app/components/RagWorkbench";
 import { useResumeModal } from "../app/context/ResumeModalContext";
 import { projects, skills } from "../app/data/portfolio";
 
@@ -16,7 +15,6 @@ export default function Home() {
   const { openResume } = useResumeModal();
 
   const featuredProjects = projects.filter((project) => project.featured);
-  const liveCount = projects.filter((project) => project.live || project.bot).length;
 
   return (
     <main className="site-main home-main">
@@ -101,12 +99,12 @@ export default function Home() {
 
       <Reveal className="proof-strip proof-strip-hero">
         <div>
-          <strong>{projects.length}</strong>
-          <span>real builds across web, Flutter mobile, Telegram &amp; RAG</span>
+          <strong>Web · Mobile · AI</strong>
+          <span>full-stack apps, Flutter tools, Telegram Mini Apps &amp; RAG systems</span>
         </div>
         <div>
-          <strong>{liveCount}</strong>
-          <span>live deployments on Vercel, Render &amp; Telegram</span>
+          <strong>Live in production</strong>
+          <span>shipped across Vercel, Render &amp; 24/7 Telegram bots</span>
         </div>
         <div>
           <strong>EN · አማ</strong>
@@ -118,11 +116,11 @@ export default function Home() {
         <Reveal>
           <SectionHeading
             eyebrow="01 / Selected work"
-            title={<>Flagship <em>projects.</em></>}
-            description="Geospatial dispatch PWAs, P2P fintech & Telegram Mini Apps, explainable RAG pipelines, and offline Flutter tools. Click any card to inspect its architecture."
+            title={<>Featured <em>projects.</em></>}
+            description="A selection of geospatial PWAs, P2P fintech & Telegram Mini Apps, explainable RAG pipelines, and offline Flutter tools. Click any card to inspect its architecture."
             action={
               <Link className="text-link all-work-link" to="/projects">
-                All {projects.length} projects <ArrowRight size={16} aria-hidden="true" />
+                More projects <ArrowRight size={16} aria-hidden="true" />
               </Link>
             }
           />
@@ -134,22 +132,9 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="ask-rag" className="section-block rag-home-section">
-        <Reveal>
-          <SectionHeading
-            eyebrow="02 / Interactive RAG"
-            title={<>Ask my <em>portfolio.</em></>}
-            description="A live client-side retrieval workbench over 16 indexed chunks from my repositories and resume. Watch query vectorization, cosine retrieval in 2D space, and anti-hallucination gating happen in real time."
-          />
-        </Reveal>
-        <Reveal delay={0.08}>
-          <RagWorkbench />
-        </Reveal>
-      </section>
-
       <section className="section-block capability-section">
         <Reveal className="capability-copy">
-          <p className="eyebrow">03 / Capabilities</p>
+          <p className="eyebrow">02 / Capabilities</p>
           <h2>Full-stack web, mobile, and grounded AI.</h2>
           <p className="section-description">
             Most of my work lives in TypeScript, React/Next.js, Flutter/Dart, Node.js, and Python. Studying

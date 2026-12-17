@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Sparkles, Terminal, X } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
 import RagWorkbench from "../components/RagWorkbench";
 
 interface RagModalContextType {
@@ -13,17 +13,18 @@ const RagModalContext = createContext<RagModalContextType | undefined>(undefined
 
 export function RagModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
   const shouldReduceMotion = useReducedMotion();
 
-  const openRag = () => setIsOpen(true);
+  const openRag = () => {
+    setIsOpen(true);
+    setHintDismissed(true);
+  };
   const closeRag = () => setIsOpen(false);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsOpen((prev) => !prev);
-      } else if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         setIsOpen(false);
       }
     };
@@ -31,84 +32,76 @@ export function RagModalProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [isOpen]);
-
   return (
     <RagModalContext.Provider value={{ isOpen, openRag, closeRag }}>
       {children}
 
-      {/* Small Floating Circular RAG Trigger at Bottom-Right */}
-      <div className="rag-fab-wrap">
-        {!isOpen && <span className="rag-fab-tooltip">Ask CV &amp; Docs</span>}
-        <motion.button
-          type="button"
-          className={`rag-fab-button ${isOpen ? "is-open" : ""}`}
-          onClick={() => setIsOpen((prev) => !prev)}
-          whileHover={shouldReduceMotion ? undefined : { scale: 1.08 }}
-          whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
-          aria-label={isOpen ? "Close document RAG assistant" : "Open document & CV RAG assistant"}
-          aria-expanded={isOpen}
-          title="Ask CV & Uploaded Docs (Ctrl+K)"
-        >
-          {!isOpen && <span className="rag-fab-dot" aria-hidden="true" />}
-          {isOpen ? <X size={20} /> : <Sparkles size={20} />}
-        </motion.button>
-      </div>
-
-      <AnimatePresence>
-        {isOpen && (
-          <div className="rag-modal-portal">
-            <motion.div
-              className="project-modal-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={closeRag}
-            />
-            <motion.div
-              className="rag-modal-dialog"
-              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+      <div className="rag-fab-root">
+        <AnimatePresence>
+          {isOpen && (
+            <motion.section
+              className="rag-popover"
+              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 10, scale: shouldReduceMotion ? 1 : 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 18, scale: 0.96 }}
-              transition={{ type: "spring", damping: 28, stiffness: 310 }}
+              exit={{ opacity: 0, y: shouldReduceMotion ? 0 : 8, scale: shouldReduceMotion ? 1 : 0.98 }}
+              transition={{ duration: shouldReduceMotion ? 0.01 : 0.18, ease: [0.22, 1, 0.36, 1] }}
               role="dialog"
-              aria-modal="true"
-              aria-label="Document & CV X-Ray RAG"
+              aria-label="Ask about Kanzedin"
             >
-              <div className="rag-modal-header">
-                <div className="rag-modal-title-group">
-                  <span className="resume-modal-icon">
-                    <Terminal size={17} />
-                  </span>
-                  <div>
-                    <h3>Document &amp; CV RAG · Strict Grounding</h3>
-                    <span>Answers only from your CV or uploaded files — says “I don’t know” otherwise</span>
-                  </div>
+              <div className="rag-popover-header">
+                <div>
+                  <h3>Ask about Kanzedin</h3>
+                  <span>Grounded in his profile &amp; projects</span>
                 </div>
                 <button
                   type="button"
                   onClick={closeRag}
-                  className="resume-modal-close"
-                  aria-label="Close RAG modal"
+                  className="rag-popover-close"
+                  aria-label="Close chat"
                 >
-                  <X size={18} />
+                  <X size={16} />
                 </button>
               </div>
-              <div className="rag-modal-scroll">
-                <RagWorkbench />
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              <RagWorkbench />
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        <div className="rag-fab-row">
+          {!isOpen && !hintDismissed && (
+            <div className="rag-fab-hint">
+              <button
+                type="button"
+                className="rag-fab-hint-trigger"
+                onClick={openRag}
+              >
+                Ask AI about Kanzedin
+              </button>
+              <button
+                type="button"
+                className="rag-fab-hint-dismiss"
+                onClick={() => setHintDismissed(true)}
+                aria-label="Dismiss suggestion"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`rag-fab-button ${isOpen ? "is-open" : ""}`}
+            onClick={() => {
+              setIsOpen((prev) => !prev);
+              setHintDismissed(true);
+            }}
+            aria-label={isOpen ? "Close AI assistant" : "Ask AI about Kanzedin"}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? <X size={19} /> : <MessageSquare size={19} />}
+          </button>
+        </div>
+      </div>
     </RagModalContext.Provider>
   );
 }

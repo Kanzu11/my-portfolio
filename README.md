@@ -1,6 +1,6 @@
 # Kanzedin Akmel — Portfolio
 
-Personal developer portfolio showcasing full-stack web applications, Flutter mobile apps, Telegram Mini Apps & bots, and a floating document/CV-grounded X-Ray RAG assistant powered by Gemini on Vercel.
+Personal developer portfolio showcasing full-stack web applications, Flutter mobile apps, Telegram Mini Apps & bots, and a clean floating Q&A assistant powered by Gemini on Vercel.
 
 **Live:** [kanzedin-akmel.vercel.app](https://kanzedin-akmel.vercel.app/)
 
@@ -8,16 +8,15 @@ Personal developer portfolio showcasing full-stack web applications, Flutter mob
 
 - React 18 · TypeScript · Vite 6
 - React Router v7 (BrowserRouter + Vercel SPA rewrites)
-- Framer Motion (animations, spring dock indicator, RAG pipeline transitions)
-- Vercel Serverless `/api/rag` (`api/rag.js`) using Google Gemini (`gemini-2.5-flash`) with strict grounding & `"I don't know."` refusal
-- `pdfjs-dist` (lazy-loaded client-side PDF extraction for uploaded CV/docs)
+- Framer Motion
+- Vercel Serverless `/api/rag` (`api/rag.js`) using Google Gemini (`gemini-2.5-flash`) strictly grounded in `src/app/rag/docs/` with `"I don't know."` refusal
 - Interactive HiDPI 3D wireframe & starfield canvas background
 
-## Gemini API & RAG Knowledge Base Setup
+## Gemini API & Knowledge Base Setup
 
 1. **Vercel Environment Variables:** In your Vercel project → **Settings → Environment Variables**, add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL=gemini-2.5-flash`).
-2. **Local development (`.env`):** Copy `.env.example` to `.env` (already created locally and gitignored) and set `GEMINI_API_KEY`. Vite automatically serves `/api/rag` locally during `npm run dev`. If no key is set, the RAG seamlessly falls back to local grounded extraction.
-3. **Updating Knowledge Base Docs:** Drop `.md` or `.txt` files into `src/app/rag/docs/` (currently seeded with `Candidate_Knowledge_Base_Kanzedin_Akmel.md`) or upload `.pdf`, `.md`, or `.txt` files live via the bottom-right floating RAG button.
+2. **Local development (`.env`):** Copy `.env.example` to `.env` (already created locally and gitignored) and set `GEMINI_API_KEY`. Vite serves `/api/rag` locally during `npm run dev`. If no key is set, the Q&A widget falls back cleanly to local grounded retrieval.
+3. **Knowledge Base:** Powered by `src/app/rag/docs/Candidate_Knowledge_Base_Kanzedin_Akmel.md` (and any `.md`/`.txt` files placed in `src/app/rag/docs/`).
 
 ## Local development
 

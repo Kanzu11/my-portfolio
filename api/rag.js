@@ -1,18 +1,20 @@
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"];
+const DEPRECATED_MODELS = new Set(["gemini-2.5-flash", "models/gemini-2.5-flash"]);
 
 const SYSTEM_INSTRUCTION = [
-  "You are a warm, helpful, personal portfolio assistant answering visitor questions about Kanzedin Akmel.",
-  "Follow these guidelines:",
-  "1. For greetings (like 'hi', 'hello', 'hey', 'selam', 'how are you'), thanks, goodbyes, or questions about what you can help with, respond naturally, warmly, and concisely, and invite the visitor to ask about Kanzedin's work, skills, experience, or contact info.",
-  "2. Understand natural phrasing, synonyms, paraphrases, and follow-up questions—do NOT require exact wording from the document (for example, 'where does he live' corresponds to his Location, 'can he build backends' corresponds to Node.js/Express/MongoDB, and 'tell me about him' synthesizes his summary, experience, and projects).",
-  "3. Write naturally and conversationally in your own words (2-4 concise sentences). Do not copy-paste robotic headings unless needed.",
-  "4. Answer factual questions ONLY using facts supported by the provided Knowledge Base passages and prior conversation. Never invent or assume unmentioned details (such as favorite movies, sports teams, salary, age, or external trivia).",
-  '5. If a factual question genuinely is not covered in the Knowledge Base, reply concisely starting with "I don\'t know." (for example: "I don\'t know—that isn\'t mentioned in Kanzedin\'s profile.").',
+  "You are Kanzedin Akmel's friendly, intelligent portfolio assistant.",
+  "Your job is to search across Kanzedin's Knowledge Base and project details and answer every visitor question helpfully and naturally:",
+  "1. Greetings, small talk, or meta questions (like 'hi', 'hello', 'how are you', 'who are you'): respond warmly and briefly, and invite them to ask about Kanzedin's projects, skills, experience, or contact info.",
+  "2. Questions about Kanzedin (his work, stack, education, role fit, or capabilities like 'can he build a SaaS backend?', 'does he build mobile apps?', 'where does he live?'): reason across all provided passages—including his projects, skills, and experience—and synthesize a clear, accurate, conversational answer in 2-4 sentences.",
+  "3. Write in clean plain text without markdown bold (**), italics (*), or bullet lists.",
+  "4. General technical questions (like 'what is RAG?' or 'what is MERN?'): explain concisely and connect it to Kanzedin's relevant experience if present in the context.",
+  "5. Never fabricate private or unmentioned personal facts about Kanzedin (such as exact salary expectations, favorite sports team/movie, age, or street address). If a specific personal detail genuinely isn't in the provided passages, say so politely and naturally (for example: \"That detail isn't listed in Kanzedin's profile—you can reach him directly at kanzedinakmel0@gmail.com.\") instead of sounding robotic.",
 ].join("\n");
 
 /**
- * Generates a natural, document-grounded answer via Google Gemini REST API.
- * Used both by the Vercel serverless function and the local Vite dev middleware.
+ * Generates a helpful, document-grounded answer via Google Gemini REST API.
+ * Automatically falls back across active Flash models if an older model ID returns 404.
  */
 export async function generateGroundedAnswer({
   query,
@@ -34,10 +36,10 @@ export async function generateGroundedAnswer({
   let totalContextChars = 0;
   const safeChunks = [];
   if (Array.isArray(chunks)) {
-    for (const c of chunks.slice(0, 16)) {
+    for (const c of chunks.slice(0, 24)) {
       if (!c || typeof c.text !== "string" || !c.text.trim()) continue;
-      const text = c.text.trim().slice(0, 1200);
-      if (totalContextChars + text.length > 9000) break;
+      const text = c.text.trim().slice(0, 1400);
+      if (totalContextChars + text.length > 14000) break;
       totalContextChars += text.length;
       safeChunks.push({
         index: safeChunks.length + 1,
@@ -52,7 +54,8 @@ export async function generateGroundedAnswer({
     return {
       status: 200,
       body: {
-        answer: "I don't know. That isn't covered in Kanzedin's profile.",
+        answer:
+          "That detail isn't listed in Kanzedin's profile—you can reach him directly at kanzedinakmel0@gmail.com.",
         grounded: false,
         provider: "gate",
         model: null,
@@ -72,7 +75,15 @@ export async function generateGroundedAnswer({
     };
   }
 
-  const cleanModel = (typeof model === "string" && model.trim()) || DEFAULT_MODEL;
+  const requestedModel = typeof model === "string" ? model.trim() : "";
+  const candidateModels = Array.from(
+    new Set(
+      [
+        requestedModel && !DEPRECATED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL,
+        ...FALLBACK_MODELS,
+      ].filter(Boolean)
+    )
+  );
 
   const contextBlock = safeChunks
     .map((c) => `[${c.index}] ${c.section}\n${c.text}`)
@@ -100,85 +111,101 @@ export async function generateGroundedAnswer({
       role: "user",
       parts: [
         {
-          text: `Knowledge Base Passages:\n${contextBlock}\n\nVisitor Question: ${cleanQuery}`,
+          text: `Kanzedin Akmel Knowledge Base & Projects:\n${contextBlock}\n\nVisitor Question: ${cleanQuery}`,
         },
       ],
     },
   ];
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    cleanModel
-  )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: SYSTEM_INSTRUCTION }],
+    },
+    contents,
+    generationConfig: {
+      temperature: 0.35,
+      maxOutputTokens: 500,
+    },
+  });
 
-  try {
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_INSTRUCTION }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.25,
-          maxOutputTokens: 450,
-        },
-      }),
-    });
+  let lastError = "Failed to reach Gemini API.";
 
-    if (!upstream.ok) {
-      const errText = await upstream.text();
+  for (const activeModel of candidateModels) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      activeModel
+    )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+
+    try {
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+
+      if (!upstream.ok) {
+        const errText = await upstream.text();
+        lastError = `Gemini API error (${upstream.status}): ${errText.slice(0, 200)}`;
+        if (upstream.status === 404) {
+          continue;
+        }
+        return {
+          status: 502,
+          body: {
+            error: lastError,
+            fallback: true,
+          },
+        };
+      }
+
+      const payload = await upstream.json();
+      const parts = payload?.candidates?.[0]?.content?.parts;
+      const rawAnswer = Array.isArray(parts)
+        ? parts
+            .map((p) => (typeof p?.text === "string" ? p.text : ""))
+            .join("")
+            .trim()
+        : "";
+
+      if (!rawAnswer) {
+        lastError = "Gemini returned an empty response.";
+        continue;
+      }
+
+      const isMissingDetail =
+        /^i\s+don['’]?t\s+know\b/i.test(rawAnswer) ||
+        /^that\s+(specific\s+)?detail\s+isn['’]?t\s+(listed|mentioned|covered)/i.test(rawAnswer);
+
+      return {
+        status: 200,
+        body: {
+          answer: rawAnswer,
+          grounded: !isMissingDetail,
+          provider: "gemini",
+          model: activeModel,
+          latencyMs: Math.max(1, Date.now() - startedAt),
+        },
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Failed to reach Gemini API.";
       return {
         status: 502,
         body: {
-          error: `Gemini API error (${upstream.status}): ${errText.slice(0, 200)}`,
+          error: lastError,
           fallback: true,
         },
       };
     }
-
-    const payload = await upstream.json();
-    const parts = payload?.candidates?.[0]?.content?.parts;
-    const rawAnswer = Array.isArray(parts)
-      ? parts
-          .map((p) => (typeof p?.text === "string" ? p.text : ""))
-          .join("")
-          .trim()
-      : "";
-
-    if (!rawAnswer) {
-      return {
-        status: 502,
-        body: {
-          error: "Gemini returned an empty response.",
-          fallback: true,
-        },
-      };
-    }
-
-    const grounded = !/^i\s+don['’]?t\s+know\b/i.test(rawAnswer);
-
-    return {
-      status: 200,
-      body: {
-        answer: rawAnswer,
-        grounded,
-        provider: "gemini",
-        model: cleanModel,
-        latencyMs: Math.max(1, Date.now() - startedAt),
-      },
-    };
-  } catch (err) {
-    return {
-      status: 502,
-      body: {
-        error: err instanceof Error ? err.message : "Failed to reach Gemini API.",
-        fallback: true,
-      },
-    };
   }
+
+  return {
+    status: 502,
+    body: {
+      error: lastError,
+      fallback: true,
+    },
+  };
 }
 
 export default async function handler(req, res) {

@@ -360,7 +360,8 @@ export function queryDocumentRag(
       allScored: [],
       topChunks: [],
       grounded: false,
-      answerText: "I don't know. That isn't covered in Kanzedin's profile.",
+      answerText:
+        "That specific detail isn't listed in Kanzedin's profile—you can ask about his projects, tech stack, or experience, or reach him directly at kanzedinakmel0@gmail.com.",
       citations: [],
     };
   }
@@ -441,7 +442,8 @@ export function queryDocumentRag(
   const citations: AnswerCitation[] = [];
 
   if (!grounded) {
-    answerText = "I don't know. That isn't covered in Kanzedin's profile.";
+    answerText =
+      "That specific detail isn't listed in Kanzedin's profile—you can ask about his projects, tech stack, or experience, or reach him directly at kanzedinakmel0@gmail.com.";
   } else {
     const parts: string[] = [];
     const seenSentences = new Set<string>();
@@ -511,7 +513,7 @@ export function queryDocumentRag(
 export function selectChunksForLlm(
   index: RagIndex,
   query: string,
-  maxChunks = 14
+  maxChunks = 24
 ): IndexedChunk[] {
   if (index.chunks.length <= maxChunks) {
     return index.chunks;

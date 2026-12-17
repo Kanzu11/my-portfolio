@@ -61,8 +61,8 @@ export default function RagWorkbench() {
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
 
-    // Select generous semantic + core profile chunks so Gemini understands paraphrases & follow-ups
-    const llmChunks = selectChunksForLlm(index, query, 14);
+    // Select generous semantic + core profile & project chunks so Gemini reasons across everything
+    const llmChunks = selectChunksForLlm(index, query, 24);
     const localPreview = queryDocumentRag(index, query, 3, 0.2);
     const sectionSources = Array.from(
       new Set(localPreview.topChunks.map((c) => c.chunk.section))

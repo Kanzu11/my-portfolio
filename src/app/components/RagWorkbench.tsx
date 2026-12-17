@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { loadRepoDocuments } from "../rag/documentLoader";
-import { buildRagIndex, queryDocumentRag } from "../rag/ragEngine";
+import { buildRagIndex, queryDocumentRag, selectChunksForLlm } from "../rag/ragEngine";
 
 interface ChatMessage {
   id: string;
@@ -12,9 +12,9 @@ interface ChatMessage {
 }
 
 const STARTER_QUESTIONS = [
-  "What is Kanzedin's main stack?",
-  "Tell me about his AI & RAG projects",
-  "Experience and education",
+  "Who is Kanzedin and where does he live?",
+  "What can he build on the backend and with AI?",
+  "Tell me about his experience and education",
   "How can I contact him?",
 ];
 
@@ -53,26 +53,19 @@ export default function RagWorkbench() {
       text: query,
     };
 
+    const recentHistory = messages.slice(-4).map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
+
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
 
-    const localResult = queryDocumentRag(index, query, 3, 0.26);
-
-    if (!localResult.grounded || localResult.topChunks.length === 0) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text: "I don't know. That isn't covered in Kanzedin's profile.",
-          grounded: false,
-        },
-      ]);
-      return;
-    }
-
+    // Select generous semantic + core profile chunks so Gemini understands paraphrases & follow-ups
+    const llmChunks = selectChunksForLlm(index, query, 14);
+    const localPreview = queryDocumentRag(index, query, 3, 0.2);
     const sectionSources = Array.from(
-      new Set(localResult.topChunks.map((c) => c.chunk.section))
+      new Set(localPreview.topChunks.map((c) => c.chunk.section))
     ).slice(0, 3);
 
     const controller = new AbortController();
@@ -86,10 +79,11 @@ export default function RagWorkbench() {
         signal: controller.signal,
         body: JSON.stringify({
           query,
-          chunks: localResult.topChunks.map((item) => ({
-            docName: item.chunk.docName,
-            section: item.chunk.section,
-            text: item.chunk.text,
+          history: recentHistory,
+          chunks: llmChunks.map((chunk) => ({
+            docName: chunk.docName,
+            section: chunk.section,
+            text: chunk.text,
           })),
         }),
       });
@@ -101,7 +95,7 @@ export default function RagWorkbench() {
       const answerText =
         typeof data?.answer === "string" && data.answer.trim()
           ? data.answer.trim()
-          : localResult.answerText;
+          : localPreview.answerText;
       const isGrounded = data?.grounded !== false;
 
       setMessages((prev) => [
@@ -111,7 +105,7 @@ export default function RagWorkbench() {
           role: "assistant",
           text: answerText,
           grounded: isGrounded,
-          sources: isGrounded ? sectionSources : undefined,
+          sources: isGrounded && sectionSources.length > 0 ? sectionSources : undefined,
         },
       ]);
     } catch (err) {
@@ -121,9 +115,9 @@ export default function RagWorkbench() {
         {
           id: `a-${Date.now()}`,
           role: "assistant",
-          text: localResult.answerText,
-          grounded: true,
-          sources: sectionSources,
+          text: localPreview.answerText,
+          grounded: localPreview.grounded,
+          sources: localPreview.grounded ? sectionSources : undefined,
         },
       ]);
     } finally {

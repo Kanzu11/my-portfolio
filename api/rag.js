@@ -1,22 +1,22 @@
 const DEFAULT_MODEL = "gemini-2.5-flash";
 
 const SYSTEM_INSTRUCTION = [
-  "You are a strictly grounded document Q&A assistant.",
-  "Follow these rules without exception:",
-  "1. Answer ONLY using facts explicitly stated in the provided numbered context passages ([1], [2], etc.).",
-  "2. Never use outside knowledge, prior assumptions, or speculation.",
-  "3. Cite supporting passages inline like [1] or [1][2].",
-  "4. Keep answers concise, clear, and factual (2-4 sentences).",
-  '5. If the provided context passages do NOT directly contain enough information to answer the question, reply strictly with: "I don\'t know. That information is not covered in the provided documents."',
+  "You are a helpful, concise assistant answering visitor questions about Kanzedin Akmel based strictly on his Knowledge Base.",
+  "Follow these guidelines:",
+  "1. Understand natural phrasing, synonyms, paraphrases, and follow-up questions—do NOT require exact wording from the document (for example, 'where does he live' corresponds to his Location, 'can he build backends' corresponds to Node.js/Express/MongoDB, and 'tell me about him' synthesizes his summary, experience, and projects).",
+  "2. Write naturally and conversationally in your own words (2-4 concise sentences). Do not copy-paste robotic headings unless needed.",
+  "3. Answer ONLY using facts supported by the provided Knowledge Base passages and prior conversation. Never invent or assume unmentioned details (such as favorite movies, sports teams, salary, age, or external trivia).",
+  '4. If the Knowledge Base genuinely does not contain information to answer the question, reply concisely starting with "I don\'t know." (for example: "I don\'t know—that isn\'t mentioned in Kanzedin\'s profile.").',
 ].join("\n");
 
 /**
- * Generates a strictly document-grounded answer via Google Gemini REST API.
+ * Generates a natural, document-grounded answer via Google Gemini REST API.
  * Used both by the Vercel serverless function and the local Vite dev middleware.
  */
 export async function generateGroundedAnswer({
   query,
   chunks,
+  history,
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL || DEFAULT_MODEL,
 }) {
@@ -30,23 +30,28 @@ export async function generateGroundedAnswer({
     };
   }
 
-  const safeChunks = Array.isArray(chunks)
-    ? chunks
-        .slice(0, 6)
-        .filter((c) => c && typeof c.text === "string" && c.text.trim().length > 0)
-        .map((c, idx) => ({
-          index: idx + 1,
-          docName: typeof c.docName === "string" ? c.docName.slice(0, 120) : "document",
-          section: typeof c.section === "string" ? c.section.slice(0, 120) : "Section",
-          text: c.text.trim().slice(0, 1200),
-        }))
-    : [];
+  let totalContextChars = 0;
+  const safeChunks = [];
+  if (Array.isArray(chunks)) {
+    for (const c of chunks.slice(0, 16)) {
+      if (!c || typeof c.text !== "string" || !c.text.trim()) continue;
+      const text = c.text.trim().slice(0, 1200);
+      if (totalContextChars + text.length > 9000) break;
+      totalContextChars += text.length;
+      safeChunks.push({
+        index: safeChunks.length + 1,
+        docName: typeof c.docName === "string" ? c.docName.slice(0, 120) : "document",
+        section: typeof c.section === "string" ? c.section.slice(0, 120) : "Section",
+        text,
+      });
+    }
+  }
 
   if (safeChunks.length === 0) {
     return {
       status: 200,
       body: {
-        answer: "I don't know. That information is not in the uploaded documents.",
+        answer: "I don't know. That isn't covered in Kanzedin's profile.",
         grounded: false,
         provider: "gate",
         model: null,
@@ -69,8 +74,36 @@ export async function generateGroundedAnswer({
   const cleanModel = (typeof model === "string" && model.trim()) || DEFAULT_MODEL;
 
   const contextBlock = safeChunks
-    .map((c) => `[${c.index}] Source: ${c.docName} — ${c.section}\n${c.text}`)
+    .map((c) => `[${c.index}] ${c.section}\n${c.text}`)
     .join("\n\n");
+
+  const safeHistory = Array.isArray(history)
+    ? history
+        .slice(-4)
+        .filter(
+          (m) =>
+            m &&
+            (m.role === "user" || m.role === "assistant") &&
+            typeof m.text === "string" &&
+            m.text.trim().length > 0
+        )
+        .map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.text.trim().slice(0, 500) }],
+        }))
+    : [];
+
+  const contents = [
+    ...safeHistory,
+    {
+      role: "user",
+      parts: [
+        {
+          text: `Knowledge Base Passages:\n${contextBlock}\n\nVisitor Question: ${cleanQuery}`,
+        },
+      ],
+    },
+  ];
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     cleanModel
@@ -86,19 +119,10 @@ export async function generateGroundedAnswer({
         systemInstruction: {
           parts: [{ text: SYSTEM_INSTRUCTION }],
         },
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: `Context Passages:\n${contextBlock}\n\nQuestion: ${cleanQuery}`,
-              },
-            ],
-          },
-        ],
+        contents,
         generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 320,
+          temperature: 0.25,
+          maxOutputTokens: 450,
         },
       }),
     });
@@ -181,6 +205,7 @@ export default async function handler(req, res) {
   const result = await generateGroundedAnswer({
     query: body?.query,
     chunks: body?.chunks,
+    history: body?.history,
     apiKey: process.env.GEMINI_API_KEY,
     model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
   });

@@ -2,12 +2,99 @@ import type { RagDocument } from "./documentLoader";
 
 const STOPWORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "to", "of", "in", "on",
-  "at", "for", "with", "by", "from", "as", "into", "about", "what", "which", "who", "how",
+  "at", "for", "with", "by", "from", "as", "into", "about", "what", "which", "how",
   "where", "when", "why", "does", "do", "did", "can", "could", "would", "should", "has", "have",
   "had", "his", "her", "he", "she", "they", "them", "their", "this", "that", "these", "those",
   "and", "or", "but", "not", "so", "if", "it", "its", "me", "my", "you", "your", "tell", "explain",
-  "show", "give", "any", "much", "many", "there",
+  "show", "give", "any", "much", "many", "there", "him", "himself", "kanzedin", "akmel",
 ]);
+
+// Bridges natural visitor paraphrases to the exact terms used in the Knowledge Base
+const SEMANTIC_SYNONYMS: Record<string, string[]> = {
+  live: ["location", "adama", "ethiopia"],
+  lives: ["location", "adama", "ethiopia"],
+  living: ["location", "adama", "ethiopia"],
+  based: ["location", "adama", "ethiopia"],
+  city: ["location", "adama", "ethiopia"],
+  country: ["location", "ethiopia"],
+  from: ["location", "adama", "ethiopia"],
+  reside: ["location", "adama", "ethiopia"],
+  who: ["summary", "developer", "student", "astu", "role"],
+  bio: ["summary", "developer", "student", "astu", "experience"],
+  intro: ["summary", "developer", "student", "astu"],
+  background: ["summary", "experience", "education", "astu"],
+  study: ["education", "astu", "electrical", "electronics", "engineering"],
+  studies: ["education", "astu", "electrical", "electronics", "engineering"],
+  studying: ["education", "astu", "electrical", "electronics", "engineering"],
+  school: ["education", "university", "astu"],
+  college: ["education", "university", "astu"],
+  university: ["education", "astu", "adama"],
+  major: ["education", "electrical", "electronics", "engineering"],
+  degree: ["education", "astu", "engineering"],
+  graduate: ["education", "2028", "astu"],
+  graduation: ["education", "2028", "astu"],
+  speak: ["english", "c1", "ef", "proficiency"],
+  speaks: ["english", "c1", "ef", "proficiency"],
+  fluent: ["english", "c1", "ef", "proficiency"],
+  communication: ["english", "c1", "ef", "proficiency"],
+  english: ["english", "c1", "ef", "proficiency"],
+  hire: ["contact", "email", "phone", "linkedin", "github", "remote"],
+  reach: ["contact", "email", "phone", "linkedin", "github"],
+  talk: ["contact", "email", "phone", "linkedin"],
+  contact: ["contact", "email", "phone", "linkedin", "github"],
+  call: ["phone", "+251994152120"],
+  mail: ["email", "kanzedinakmel0@gmail.com"],
+  job: ["experience", "codveda", "csec", "astumsj", "developer"],
+  jobs: ["experience", "codveda", "csec", "astumsj", "developer"],
+  work: ["experience", "codveda", "csec", "astumsj", "remote"],
+  worked: ["experience", "codveda", "csec", "astumsj", "remote"],
+  career: ["experience", "codveda", "csec", "astumsj"],
+  intern: ["experience", "codveda", "remote"],
+  internship: ["experience", "codveda", "remote"],
+  company: ["codveda", "csec", "astumsj"],
+  backend: ["skills", "node.js", "express", "mongodb", "rest", "api", "jwt"],
+  backends: ["skills", "node.js", "express", "mongodb", "rest", "api", "jwt"],
+  frontend: ["skills", "react", "javascript", "html5", "css3"],
+  fullstack: ["full-stack", "react", "node.js", "express", "mongodb"],
+  "full-stack": ["full-stack", "react", "node.js", "express", "mongodb"],
+  tech: ["skills", "technologies", "python", "javascript", "react", "node.js", "mongodb"],
+  stack: ["skills", "technologies", "python", "javascript", "react", "node.js", "mongodb"],
+  tool: ["skills", "technologies", "react", "node.js", "mongodb", "python"],
+  tools: ["skills", "technologies", "react", "node.js", "mongodb", "python"],
+  code: ["programming", "languages", "python", "javascript", "c++", "java"],
+  coding: ["programming", "languages", "python", "javascript", "c++", "java"],
+  language: ["programming", "languages", "python", "javascript", "c++", "java"],
+  languages: ["programming", "languages", "python", "javascript", "c++", "java"],
+  bot: ["telegram", "werabe", "python", "geolocation", "automation"],
+  bots: ["telegram", "werabe", "python", "geolocation", "automation"],
+  telegram: ["werabe", "bot", "python", "codveda"],
+  delivery: ["werabe", "telegram", "bot", "geolocation", "price"],
+  gps: ["geolocation", "location", "werabe"],
+  ai: ["rag", "chatbot", "vector", "llm", "pdf", "documents"],
+  llm: ["rag", "chatbot", "vector", "pdf", "documents"],
+  chatbot: ["rag", "pdf", "vector", "llm", "mongodb"],
+  vector: ["rag", "chatbot", "pdf", "search"],
+  rag: ["retrieval-augmented", "chatbot", "vector", "pdf", "llm"],
+  cert: ["certificates", "ef", "bootcamp", "data", "analysis"],
+  certificate: ["certificates", "ef", "bootcamp", "data", "analysis"],
+  certificates: ["certificates", "ef", "bootcamp", "data", "analysis"],
+  award: ["certificates", "achievements"],
+  volunteer: ["volunteering", "campus", "cleanup", "adama"],
+  volunteering: ["volunteer", "campus", "cleanup", "adama"],
+  cleanup: ["volunteer", "volunteering", "campus"],
+  impact: ["achievements", "60%", "40%", "50+", "24/7"],
+  result: ["achievements", "60%", "40%", "50+", "24/7"],
+  results: ["achievements", "60%", "40%", "50+", "24/7"],
+  metric: ["achievements", "60%", "40%", "50+", "24/7"],
+  metrics: ["achievements", "60%", "40%", "50+", "24/7"],
+  achievement: ["achievements", "60%", "40%", "50+", "24/7"],
+  achievements: ["achievements", "60%", "40%", "50+", "24/7"],
+  library: ["astumsj", "superadmin", "admin", "40%", "60%"],
+  remote: ["codveda", "c1", "multidisciplinary"],
+  teamwork: ["collaborated", "5-member", "multidisciplinary", "remote"],
+  hardware: ["electronics", "circuit", "communication", "ece"],
+  circuit: ["electronics", "circuit", "troubleshooting"],
+};
 
 export interface IndexedChunk {
   id: string;
@@ -58,14 +145,17 @@ function stemToken(token: string): string {
   return token;
 }
 
-export function tokenize(input: string): string[] {
+function extractRawWords(input: string): string[] {
   return input
     .toLowerCase()
     .replace(/[^a-z0-9\u1200-\u137f+#.-]+/g, " ")
     .split(/\s+/)
     .map((t) => t.replace(/^[.-]+|[.-]+$/g, ""))
-    .filter((t) => t.length >= 2 && !STOPWORDS.has(t))
-    .map(stemToken);
+    .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+}
+
+export function tokenize(input: string): string[] {
+  return extractRawWords(input).map(stemToken);
 }
 
 function splitLongText(text: string, maxLen = 460): string[] {
@@ -207,19 +297,18 @@ export function buildRagIndex(docs: RagDocument[]): RagIndex {
 }
 
 /**
- * Strictly grounded document RAG:
- * Answers ONLY from passages present in `index.chunks`.
- * If no passage passes both the similarity threshold and token grounding check,
- * it explicitly responds "I don't know." without guessing.
+ * Semantic + lexical document retrieval.
+ * Uses SEMANTIC_SYNONYMS so natural paraphrases match relevant sections cleanly.
  */
 export function queryDocumentRag(
   index: RagIndex,
   query: string,
   topK = 3,
-  threshold = 0.26
+  threshold = 0.2
 ): RagResult {
   const cleanQuery = query.trim();
-  const baseTokens = tokenize(cleanQuery);
+  const rawWords = extractRawWords(cleanQuery);
+  const baseTokens = rawWords.map(stemToken);
 
   if (index.chunks.length === 0) {
     return {
@@ -233,9 +322,23 @@ export function queryDocumentRag(
   }
 
   const qVec = new Map<string, number>();
-  for (const tok of baseTokens) {
-    const idf = index.idfMap.get(tok) ?? 1.5;
-    qVec.set(tok, (qVec.get(tok) ?? 0) + idf);
+  const expandedTokens = new Set<string>(baseTokens);
+
+  for (let i = 0; i < rawWords.length; i++) {
+    const raw = rawWords[i];
+    const stemmed = baseTokens[i];
+    const idf = index.idfMap.get(stemmed) ?? 1.5;
+    qVec.set(stemmed, (qVec.get(stemmed) ?? 0) + idf);
+
+    const syns = SEMANTIC_SYNONYMS[raw] ?? SEMANTIC_SYNONYMS[stemmed];
+    if (syns) {
+      for (const syn of syns) {
+        const synStem = stemToken(syn.toLowerCase());
+        expandedTokens.add(synStem);
+        const synIdf = index.idfMap.get(synStem) ?? 1.1;
+        qVec.set(synStem, (qVec.get(synStem) ?? 0) + 0.55 * synIdf);
+      }
+    }
   }
 
   let qSumSq = 0;
@@ -265,7 +368,9 @@ export function queryDocumentRag(
     }
 
     const cosine = qSumSq > 0 ? dot / (qNorm * dNorm) : 0;
-    const coverageRatio = baseTokens.length > 0 ? matched.size / baseTokens.length : 0;
+    const denom = Math.max(1, baseTokens.length);
+    const coverageRatio = Math.min(1, matched.size / denom);
+    const hasEnoughCoverage = baseTokens.length <= 2 ? matched.size >= 1 : matched.size >= 2 || cosine >= 0.35;
 
     const calibrated =
       matched.size === 0 || cosine === 0
@@ -279,7 +384,7 @@ export function queryDocumentRag(
       chunk,
       score: calibrated,
       matchedTerms: Array.from(matched).slice(0, 6),
-      passedGate: calibrated >= threshold && matched.size >= 1,
+      passedGate: calibrated >= threshold && hasEnoughCoverage,
     };
   });
 
@@ -296,6 +401,7 @@ export function queryDocumentRag(
   } else {
     const parts: string[] = [];
     const seenSentences = new Set<string>();
+    const rankTermPool = Array.from(expandedTokens);
 
     topChunks.forEach((item, idx) => {
       const num = idx + 1;
@@ -317,7 +423,7 @@ export function queryDocumentRag(
         .map((s) => {
           const low = s.toLowerCase();
           let hits = 0;
-          for (const tok of baseTokens) {
+          for (const tok of rankTermPool) {
             if (low.includes(tok)) hits++;
           }
           for (const m of item.matchedTerms) {
@@ -352,4 +458,37 @@ export function queryDocumentRag(
     answerText,
     citations,
   };
+}
+
+/**
+ * Selects a generous set of ranked + core profile chunks for Gemini so it can
+ * naturally understand paraphrases, cross-section questions, and follow-ups.
+ */
+export function selectChunksForLlm(
+  index: RagIndex,
+  query: string,
+  maxChunks = 14
+): IndexedChunk[] {
+  if (index.chunks.length <= maxChunks) {
+    return index.chunks;
+  }
+
+  const ranked = queryDocumentRag(index, query, maxChunks, 0.01);
+  const selected = new Map<string, IndexedChunk>();
+
+  for (const item of ranked.allScored) {
+    if (selected.size >= maxChunks - 2) break;
+    selected.set(item.chunk.id, item.chunk);
+  }
+
+  // Ensure core identity & summary chunks are always included for general questions
+  for (const chunk of index.chunks) {
+    if (selected.size >= maxChunks) break;
+    const sec = chunk.section.toLowerCase();
+    if (sec.includes("identity") || sec.includes("summary")) {
+      selected.set(chunk.id, chunk);
+    }
+  }
+
+  return Array.from(selected.values());
 }

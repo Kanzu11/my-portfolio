@@ -5,6 +5,7 @@ import ProjectCard from "../app/components/ProjectCard";
 import Reveal from "../app/components/Reveal";
 import SectionHeading from "../app/components/SectionHeading";
 import HeroProfileCard from "../app/components/HeroProfileCard";
+import RagWorkbench from "../app/components/RagWorkbench";
 import { useResumeModal } from "../app/context/ResumeModalContext";
 import { projects, skills } from "../app/data/portfolio";
 
@@ -133,9 +134,22 @@ export default function Home() {
         </div>
       </section>
 
+      <section id="ask-rag" className="section-block rag-home-section">
+        <Reveal>
+          <SectionHeading
+            eyebrow="02 / Interactive RAG"
+            title={<>Ask my <em>portfolio.</em></>}
+            description="A live client-side retrieval workbench over 16 indexed chunks from my repositories and resume. Watch query vectorization, cosine retrieval in 2D space, and anti-hallucination gating happen in real time."
+          />
+        </Reveal>
+        <Reveal delay={0.08}>
+          <RagWorkbench />
+        </Reveal>
+      </section>
+
       <section className="section-block capability-section">
         <Reveal className="capability-copy">
-          <p className="eyebrow">02 / Capabilities</p>
+          <p className="eyebrow">03 / Capabilities</p>
           <h2>Full-stack web, mobile, and grounded AI.</h2>
           <p className="section-description">
             Most of my work lives in TypeScript, React/Next.js, Flutter/Dart, Node.js, and Python. Studying

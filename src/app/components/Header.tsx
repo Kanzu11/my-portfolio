@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Eye, FileText, Menu, X } from "lucide-react";
+import { Eye, FileText, Menu, Terminal, X } from "lucide-react";
 import { AnimatePresence, motion, useScroll } from "framer-motion";
 import { useResumeModal } from "../context/ResumeModalContext";
+import { useRagModal } from "../context/RagModalContext";
 
 const navigation = [
   { label: "Home", path: "/" },
@@ -16,6 +17,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { scrollYProgress } = useScroll();
   const { openResume } = useResumeModal();
+  const { openRag } = useRagModal();
 
   useEffect(() => {
     setMenuOpen(false);
@@ -63,6 +65,18 @@ export default function Header() {
 
           <span className="dock-separator desktop-only-separator" aria-hidden="true" />
 
+          {/* Live X-Ray RAG Trigger */}
+          <button
+            type="button"
+            onClick={openRag}
+            className="dock-rag-btn"
+            title="Ask My Portfolio (Ctrl+K / ⌘K)"
+          >
+            <Terminal size={13} aria-hidden="true" />
+            <span>Ask RAG</span>
+            <kbd className="dock-kbd">⌘K</kbd>
+          </button>
+
           {/* In-Browser Resume Button */}
           <button
             type="button"
@@ -109,7 +123,18 @@ export default function Header() {
                 ))}
               </div>
 
-              <div className="mobile-menu-footer">
+              <div className="mobile-menu-footer mobile-menu-footer-grid">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openRag();
+                  }}
+                  className="mobile-menu-rag-btn"
+                >
+                  <Terminal size={15} aria-hidden="true" />
+                  <span>Ask RAG</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
